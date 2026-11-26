@@ -11,3 +11,4 @@ dist
 .claude
 *.tsbuildinfo
 *.log
+.do-it-later-id
