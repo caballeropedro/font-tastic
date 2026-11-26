@@ -50,7 +50,7 @@ export interface FontTasticProps {
 }
 
 type TabId = 'browse' | 'targets' | 'pairings' | 'history' | 'detected' | 'export';
-type ExportFormat = 'tailwind-v3' | 'tailwind-v4' | 'css-vars' | 'fontsource' | 'nextjs';
+type ExportFormat = 'tailwind-v3' | 'tailwind-v4' | 'css-vars' | 'fontsource' | 'nextjs' | 'design-tokens';
 type CategoryFilter = FontCategory | 'all' | 'custom';
 
 const UI_STORAGE_KEY = 'font-tastic:ui';
@@ -84,7 +84,8 @@ const EXPORT_FORMATS: { id: ExportFormat; label: string }[] = [
   { id: 'tailwind-v3', label: 'Tailwind v3' },
   { id: 'css-vars', label: 'CSS variables' },
   { id: 'nextjs', label: 'next/font' },
-  { id: 'fontsource', label: 'Fontsource' }
+  { id: 'fontsource', label: 'Fontsource' },
+  { id: 'design-tokens', label: 'Design tokens' }
 ];
 
 const SPACING_RANGE = { min: -4, max: 12 };
@@ -728,7 +729,9 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
       monoFont: channelStates.get('mono')?.selectedFont || projectState?.computedFonts.mono || 'JetBrains Mono',
       headingVar: channelVar('heading', '--font-heading'),
       bodyVar: channelVar('body', '--font-body'),
-      monoVar: channelVar('mono', '--font-mono')
+      monoVar: channelVar('mono', '--font-mono'),
+      headingWeight: channelStates.get('heading')?.selectedWeight,
+      bodyWeight: channelStates.get('body')?.selectedWeight
     });
   }, [channelStates, projectState]);
 
@@ -777,6 +780,9 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
           { key: 'fs-imp', code: exportData.fontsourceImports }
         ];
         break;
+      case 'design-tokens':
+        // JSON for Tokens Studio / Figma; the class CSS below would not fit in it
+        return [{ key: 'tokens', code: exportData.designTokensSnippet }];
       default:
         base = [{ key: 'next', code: exportData.nextConfigSnippet }];
         break;

@@ -17,7 +17,9 @@ export function generateFontExport(options: ExportSnippetOptions) {
     monoFont: rawMonoFont = 'JetBrains Mono',
     headingVar = '--font-heading',
     bodyVar = '--font-body',
-    monoVar = '--font-mono'
+    monoVar = '--font-mono',
+    headingWeight = '700',
+    bodyWeight = '400'
   } = options;
 
   const headingFont = cleanFontFamilyName(rawHeadingFont, 'Space Grotesk');
@@ -146,8 +148,44 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   );
 }`;
 
+  // 7. Design tokens (W3C DTCG format), for Figma via Tokens Studio, Style Dictionary and similar tools.
+  // fontFamily tokens become Figma variables; typography tokens reference them and become text styles.
+  const toWeight = (weight: string, fallback: number) => {
+    const n = Number.parseInt(weight, 10);
+    return Number.isFinite(n) ? n : fallback;
+  };
+  const designTokens = {
+    font: {
+      heading: { $type: 'fontFamily', $value: headingFont },
+      body: { $type: 'fontFamily', $value: bodyFont },
+      mono: { $type: 'fontFamily', $value: monoFont }
+    },
+    typography: {
+      heading: {
+        $type: 'typography',
+        $value: {
+          fontFamily: '{font.heading}',
+          fontWeight: toWeight(headingWeight, 700),
+          fontSize: '32px',
+          lineHeight: 1.2
+        }
+      },
+      body: {
+        $type: 'typography',
+        $value: {
+          fontFamily: '{font.body}',
+          fontWeight: toWeight(bodyWeight, 400),
+          fontSize: '16px',
+          lineHeight: 1.5
+        }
+      }
+    }
+  };
+  const designTokensSnippet = JSON.stringify(designTokens, null, 2);
+
   return {
     htmlHeadSnippet,
+    designTokensSnippet,
     cssVariablesSnippet,
     tailwindV3Snippet,
     tailwindV4Snippet,

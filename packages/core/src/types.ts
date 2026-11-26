@@ -123,4 +123,8 @@ export interface ExportSnippetOptions {
   headingVar?: string;
   bodyVar?: string;
   monoVar?: string;
+  /** Weight for the heading typography token in the design tokens export (default 700). */
+  headingWeight?: string;
+  /** Weight for the body typography token in the design tokens export (default 400). */
+  bodyWeight?: string;
 }
