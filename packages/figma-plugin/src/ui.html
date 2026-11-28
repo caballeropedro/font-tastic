@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  /* Figma provides the --figma-color-* tokens (themeColors: true), so the panel follows light and dark mode. */
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    font: 12px/1.45 Inter, system-ui, -apple-system, sans-serif;
+    color: var(--figma-color-text, #222);
+    background: var(--figma-color-bg, #fff);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    height: 100vh;
+  }
+  h1 { margin: 0; font-size: 13px; font-weight: 600; }
+  p { margin: 0; color: var(--figma-color-text-secondary, #666); }
+  textarea {
+    width: 100%;
+    height: 150px;
+    resize: none;
+    padding: 8px;
+    border-radius: 6px;
+    border: 1px solid var(--figma-color-border, #ddd);
+    background: var(--figma-color-bg-secondary, #f7f7f7);
+    color: inherit;
+    font: 11px/1.4 ui-monospace, Menlo, monospace;
+  }
+  textarea:focus { outline: 2px solid var(--figma-color-border-selected, #0d99ff); outline-offset: -1px; }
+  table { width: 100%; border-collapse: collapse; }
+  td { padding: 6px 0; border-bottom: 1px solid var(--figma-color-border, #eee); vertical-align: top; }
+  td:first-child { color: var(--figma-color-text-secondary, #666); width: 64px; }
+  td:last-child { text-align: right; color: var(--figma-color-text-secondary, #666); white-space: nowrap; }
+  .missing { color: var(--figma-color-text-danger, #d00); }
+  .empty { color: var(--figma-color-text-tertiary, #999); padding: 6px 0; }
+  .actions { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+  button {
+    height: 32px;
+    border-radius: 6px;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid var(--figma-color-border, #ddd);
+    background: var(--figma-color-bg, #fff);
+    color: inherit;
+  }
+  button.primary {
+    border: none;
+    background: var(--figma-color-bg-brand, #0d99ff);
+    color: var(--figma-color-text-onbrand, #fff);
+  }
+  button:disabled { opacity: 0.4; cursor: default; }
+  #status { min-height: 18px; }
+  #status.error, #status .warn { color: var(--figma-color-text-danger, #d00); }
+  #status.ok { color: var(--figma-color-text-success, #14ae5c); }
+  a { color: var(--figma-color-text-brand, #0d99ff); }
+</style>
+</head>
+<body>
+  <div>
+    <h1>Font-Tastic</h1>
+    <p>In the Font-Tastic widget, open Export, choose <b>Design tokens</b>, copy and paste it here.</p>
+  </div>
+
+  <textarea id="input" spellcheck="false" placeholder='{ "font": { "heading": ... } }' aria-label="Design tokens JSON"></textarea>
+
+  <table><tbody id="rows"><tr><td colspan="3" class="empty">Paste to see the fonts.</td></tr></tbody></table>
+
+  <div id="status" role="status"></div>
+
+  <div class="actions">
+    <button id="create" class="primary" disabled>Create text styles &amp; variables</button>
+    <button id="apply" disabled>Apply to selection</button>
+    <p>Updates the existing Font-Tastic styles when you run it again. <a href="https://fontastic.tech" target="_blank" rel="noreferrer">fontastic.tech</a></p>
+  </div>
+
+<script>
+  const input = document.getElementById('input');
+  const rows = document.getElementById('rows');
+  const status = document.getElementById('status');
+  const createBtn = document.getElementById('create');
+  const applyBtn = document.getElementById('apply');
+  let timer = null;
+  let busy = false;
+
+  function send(type) {
+    parent.postMessage({ pluginMessage: { type, text: input.value } }, '*');
+  }
+
+  function setStatus(text, kind, warning) {
+    status.className = kind || '';
+    status.textContent = text || '';
+    if (warning) {
+      const w = document.createElement('div');
+      w.className = 'warn';
+      w.textContent = warning;
+      status.appendChild(w);
+    }
+  }
+
+  function setButtons(enabled) {
+    createBtn.disabled = !enabled || busy;
+    applyBtn.disabled = !enabled || busy;
+  }
+
+  function cell(text, className) {
+    const td = document.createElement('td');
+    td.textContent = text;
+    if (className) td.className = className;
+    return td;
+  }
+
+  function showRows(list) {
+    rows.replaceChildren();
+    if (!list || list.length === 0) {
+      const tr = document.createElement('tr');
+      const td = cell('Paste to see the fonts.', 'empty');
+      td.colSpan = 3;
+      tr.appendChild(td);
+      rows.appendChild(tr);
+      return;
+    }
+    for (const row of list) {
+      const tr = document.createElement('tr');
+      tr.appendChild(cell(row.name));
+      tr.appendChild(cell(row.style ? row.family + ' ' + row.style : row.family + ' (missing)', row.style ? '' : 'missing'));
+      tr.appendChild(cell(row.size + 'px'));
+      rows.appendChild(tr);
+    }
+  }
+
+  input.addEventListener('input', () => {
+    clearTimeout(timer);
+    if (!input.value.trim()) {
+      showRows([]);
+      setStatus('');
+      setButtons(false);
+      return;
+    }
+    timer = setTimeout(() => send('preview'), 250);
+  });
+
+  function run(type, label) {
+    busy = true;
+    setButtons(false);
+    setStatus(label);
+    send(type);
+  }
+  createBtn.addEventListener('click', () => run('create', 'Creating styles…'));
+  applyBtn.addEventListener('click', () => run('apply', 'Applying…'));
+
+  window.onmessage = (event) => {
+    const msg = event.data && event.data.pluginMessage;
+    if (!msg) return;
+    if (msg.type === 'preview') {
+      showRows(msg.rows);
+      setStatus('', '', msg.warning);
+      setButtons(msg.rows.some((r) => r.style));
+    } else if (msg.type === 'done') {
+      busy = false;
+      setStatus(msg.message, 'ok', msg.warning);
+      setButtons(true);
+    } else if (msg.type === 'error') {
+      busy = false;
+      if (msg.forPreview) showRows([]);
+      setStatus(msg.message, 'error');
+      setButtons(!msg.forPreview);
+    }
+  };
+</script>
+</body>
+</html>

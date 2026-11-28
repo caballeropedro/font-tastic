@@ -213,6 +213,21 @@ importers:
         specifier: ^5.7.3
         version: 5.9.3
 
+  packages/figma-plugin:
+    devDependencies:
+      '@figma/plugin-typings':
+        specifier: ^1.143.0
+        version: 1.143.0
+      tsup:
+        specifier: ^8.5.1
+        version: 8.5.1(jiti@1.21.7)(postcss@8.5.30)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.9.3
+        version: 5.9.3
+      vitest:
+        specifier: ^3.2.7
+        version: 3.2.7(jiti@1.21.7)(jsdom@26.1.0)
+
   web:
     dependencies:
       '@font-tastic/core':
@@ -690,6 +705,9 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@figma/plugin-typings@1.143.0':
+    resolution: {integrity: sha512-7oP0XwTiuAuQPRNmuPX4PeRP5fjLMnRZ6Ed7Ybr61JoW9Os04Eml/XqYE3kyvohcFQfYXsRK5sqCLaKzc8qnZg==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -2025,6 +2043,8 @@ snapshots:
 
   '@esbuild/win32-x64@0.27.7':
     optional: true
+
+  '@figma/plugin-typings@1.143.0': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:
