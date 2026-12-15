@@ -188,7 +188,7 @@ importers:
   packages/devtool:
     dependencies:
       '@font-tastic/core':
-        specifier: ^0.2.1
+        specifier: 0.3.0-dev.0
         version: link:../core
       lucide-react:
         specifier: ^1.16.0
