@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../src/loader', () => ({ loadGoogleFont: vi.fn(() => Promise.resolve(true)) }));
 
 import { FontOverrideManager } from '../src/overrides';
-import { getElementSelector } from '../src/targeting';
+import { elementTargetId, getElementSelector } from '../src/targeting';
 import type { ChannelConfig } from '../src/types';
 
 const CHANNELS: ChannelConfig[] = [
@@ -136,6 +136,61 @@ describe('FontOverrideManager element scope', () => {
     manager.toggleElement(el('#pricing'));
     manager.removeScopedElement('#pricing');
     expect(manager.getScope().excluded).toEqual([]);
+  });
+
+  it('keeps two picked paragraphs independent through Apply, Discard, reload and history', async () => {
+    manager.deselectAll();
+    manager.toggleElement(el('.tagline'));
+    manager.toggleElement(el('.card-title'));
+    const [a, b] = manager.getScope().included.map(pick => elementTargetId(pick.selector));
+    await manager.applyFont(a!, 'Lora', { fontSizeScale: 1.3, letterSpacing: '2px' });
+    expect(manager.getState('body')?.selectedFont).toBeNull();
+    expect(manager.getState(b!)?.selectedFont).toBeNull();
+    await manager.applyFont(b!, 'Inter', { fontSizeScale: 0.9 });
+    const saved = manager.applySelectedOptions()!;
+    manager.resetChannel(a!);
+    manager.cancelPendingChanges();
+    expect(manager.getState(a!)?.selectedFont).toBe('Lora');
+    const restored = new FontOverrideManager(CHANNELS);
+    expect(restored.getState(a!)).toMatchObject({ selectedFont: 'Lora', fontSizeScale: 1.3, letterSpacing: '2px' });
+    expect(restored.getState(b!)).toMatchObject({ selectedFont: 'Inter', fontSizeScale: 0.9 });
+    restored.selectAll();
+    expect(restored.getState(a!)).toBeUndefined();
+    expect(runtimeCss()).toBe('');
+    await restored.restoreHistoryEntry(saved.id);
+    expect(restored.getState(a!)?.selectedFont).toBe('Lora');
+    expect(restored.getState(b!)?.selectedFont).toBe('Inter');
+    restored.dispose();
+  });
+
+  it('isolates picked styles from ignored descendants and removes them with the pick', async () => {
+    manager.deselectAll();
+    manager.toggleElement(el('#features'));
+    manager.toggleElement(el('.card-title'));
+    const id = elementTargetId('#features');
+    await manager.applyFont(id, 'Lora');
+    expect(runtimeCss()).toContain(':not(:is(#features > p:nth-of-type(2)');
+    manager.removeScopedElement('#features');
+    expect(manager.getState(id)).toBeUndefined();
+    expect(runtimeCss()).toBe('');
+    manager.undo();
+    expect(manager.getState(id)?.selectedFont).toBe('Lora');
+    manager.redo();
+    expect(manager.getState(id)).toBeUndefined();
+  });
+
+  it('restores a saved radio overlay pick to the visible label only', () => {
+    document.body.innerHTML = `
+      <label id="row"><input id="choice" type="radio"><span>Playfair Display</span></label>
+      <label><input type="radio"><span>Syne</span></label>`;
+    localStorage.setItem('font-tastic:scope', JSON.stringify({
+      mode: 'only', included: [{ selector: '#choice', label: 'input' }], excluded: []
+    }));
+    const restored = new FontOverrideManager(CHANNELS);
+    expect(restored.getScope().included).toEqual([{ selector: '#row', label: 'label "Playfair Display"' }]);
+    expect(restored.isElementTargeted(el('#row span'))).toBe(true);
+    expect(restored.isElementTargeted(el('label:last-child span'))).toBe(false);
+    restored.dispose();
   });
 
   it('remembers the scope across reloads', () => {
