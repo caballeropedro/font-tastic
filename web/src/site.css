@@ -252,6 +252,11 @@
   display: inline-block;
 }
 
+/* Let the picker hit the text without making the full headline grid clickable. */
+.ft-picking .hero-half > span {
+  pointer-events: auto;
+}
+
 .hero-half--a {
   grid-row: 1;
 }
@@ -606,7 +611,12 @@
 }
 
 .ui-font-note {
-  flex: none;
+  /* Leave room for the specimen when the row is scaled up. */
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
   color: var(--muted);
 }
