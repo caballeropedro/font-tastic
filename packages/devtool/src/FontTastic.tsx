@@ -31,6 +31,8 @@ import {
   Search,
   Shuffle,
   RotateCcw,
+  Undo2,
+  Redo2,
   Check,
   Copy,
   Eye,
@@ -79,13 +81,48 @@ const CATEGORY_LABELS: Record<CategoryFilter, string> = {
 
 const CATEGORY_ORDER: CategoryFilter[] = ['all', 'custom', 'sans-serif', 'serif', 'display', 'monospace', 'handwriting'];
 
-const EXPORT_FORMATS: { id: ExportFormat; label: string }[] = [
-  { id: 'tailwind-v4', label: 'Tailwind v4' },
-  { id: 'tailwind-v3', label: 'Tailwind v3' },
-  { id: 'css-vars', label: 'CSS variables' },
-  { id: 'nextjs', label: 'next/font' },
-  { id: 'fontsource', label: 'Fontsource' },
-  { id: 'design-tokens', label: 'Design tokens' }
+// Tailwind, CSS and Next.js paths from Simple Icons (https://simpleicons.org).
+const tailwindLogo = (
+  <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="#38bdf8">
+    <path d="M12.001,4.8c-3.2,0-5.2,1.6-6,4.8c1.2-1.6,2.6-2.2,4.2-1.8c0.913,0.228,1.565,0.89,2.288,1.624 C13.666,10.618,15.027,12,18.001,12c3.2,0,5.2-1.6,6-4.8c-1.2,1.6-2.6,2.2-4.2,1.8c-0.913-0.228-1.565-0.89-2.288-1.624 C16.337,6.182,14.976,4.8,12.001,4.8z M6.001,12c-3.2,0-5.2,1.6-6,4.8c1.2-1.6,2.6-2.2,4.2-1.8c0.913,0.228,1.565,0.89,2.288,1.624 c1.177,1.194,2.538,2.576,5.512,2.576c3.2,0,5.2-1.6,6-4.8c-1.2,1.6-2.6,2.2-4.2,1.8c-0.913-0.228-1.565-0.89-2.288-1.624 C10.337,13.382,8.976,12,6.001,12z" />
+  </svg>
+);
+const cssLogo = (
+  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#663399">
+    <rect x="3" y="9" width="19" height="13" fill="white" />
+    <path d="M0 0v20.16A3.84 3.84 0 0 0 3.84 24h16.32A3.84 3.84 0 0 0 24 20.16V3.84A3.84 3.84 0 0 0 20.16 0Zm14.256 13.08c1.56 0 2.28 1.08 2.304 2.64h-1.608c.024-.288-.048-.6-.144-.84-.096-.192-.288-.264-.552-.264-.456 0-.696.264-.696.84-.024.576.288.888.768 1.08.72.288 1.608.744 1.92 1.296q.432.648.432 1.656c0 1.608-.912 2.592-2.496 2.592-1.656 0-2.4-1.032-2.424-2.688h1.68c0 .792.264 1.176.792 1.176.264 0 .456-.072.552-.24.192-.312.24-1.176-.048-1.512-.312-.408-.912-.6-1.32-.816q-.828-.396-1.224-.936c-.24-.36-.36-.888-.36-1.536 0-1.44.936-2.472 2.424-2.448m5.4 0c1.584 0 2.304 1.08 2.328 2.64h-1.608c0-.288-.048-.6-.168-.84-.096-.192-.264-.264-.528-.264-.48 0-.72.264-.72.84s.288.888.792 1.08c.696.288 1.608.744 1.92 1.296.264.432.408.984.408 1.656.024 1.608-.888 2.592-2.472 2.592-1.68 0-2.424-1.056-2.448-2.688h1.68c0 .744.264 1.176.792 1.176.264 0 .456-.072.552-.24.216-.312.264-1.176-.048-1.512-.288-.408-.888-.6-1.32-.816-.552-.264-.96-.576-1.2-.936s-.36-.888-.36-1.536c-.024-1.44.912-2.472 2.4-2.448m-11.031.018c.711-.006 1.419.198 1.839.63.432.432.672 1.128.648 1.992H9.336c.024-.456-.096-.792-.432-.96-.312-.144-.768-.048-.888.24-.12.264-.192.576-.168.864v3.504c0 .744.264 1.128.768 1.128a.65.65 0 0 0 .552-.264c.168-.24.192-.552.168-.84h1.776c.096 1.632-.984 2.712-2.568 2.688-1.536 0-2.496-.864-2.472-2.472v-4.032c0-.816.24-1.44.696-1.848.432-.408 1.146-.624 1.857-.63" />
+  </svg>
+);
+
+const nextLogo = (
+  <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="white">
+    <circle cx="12" cy="12" r="12" fill="black" />
+    <path d="M18.665 21.978C16.758 23.255 14.465 24 12 24 5.377 24 0 18.623 0 12S5.377 0 12 0s12 5.377 12 12c0 3.583-1.574 6.801-4.067 9.001L9.219 7.2H7.2v9.596h1.615V9.251l9.85 12.727Zm-3.332-8.533 1.6 2.061V7.2h-1.6v6.245Z" />
+  </svg>
+);
+const fontsourceLogo = (
+  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 32 32">
+    <rect width="32" height="32" rx="4" fill="#635bff" />
+    <path fill="white" d="M8 8h16v5h-3v-3h-8v5h5v2h-5v5h1v2H8v-2h2v-5H8v-2h2v-5H8z" />
+  </svg>
+);
+const figmaLogo = (
+  <svg aria-hidden="true" width="12" height="16" viewBox="0 0 20 30">
+    <path fill="#f24e1e" d="M10 0H5a5 5 0 0 0 0 10h5z" />
+    <path fill="#ff7262" d="M10 0h5a5 5 0 0 1 0 10h-5z" />
+    <path fill="#a259ff" d="M10 10H5a5 5 0 0 0 0 10h5z" />
+    <circle fill="#1abcfe" cx="15" cy="15" r="5" />
+    <path fill="#0acf83" d="M10 20H5a5 5 0 1 0 5 5z" />
+  </svg>
+);
+
+const EXPORT_FORMATS: { id: ExportFormat; label: string; logo: React.ReactNode }[] = [
+  { id: 'tailwind-v4', label: 'Tailwind v4', logo: tailwindLogo },
+  { id: 'tailwind-v3', label: 'Tailwind v3', logo: tailwindLogo },
+  { id: 'css-vars', label: 'CSS variables', logo: cssLogo },
+  { id: 'nextjs', label: 'next/font', logo: nextLogo },
+  { id: 'fontsource', label: 'Fontsource', logo: fontsourceLogo },
+  { id: 'design-tokens', label: 'Design tokens', logo: figmaLogo }
 ];
 
 const SPACING_RANGE = { min: -4, max: 12 };
@@ -247,14 +284,15 @@ function ScrubField({
   max: number;
   step: number;
   pixelsPerStep: number;
-  onChange: (next: number) => void;
+  onChange: (next: number, group?: symbol) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const drag = useRef<{ startX: number; startValue: number } | null>(null);
+  const drag = useRef<{ startX: number; startValue: number; group: symbol } | null>(null);
 
-  const commit = (next: number) => {
+  const typing = useRef<symbol | undefined>(undefined);
+  const commit = (next: number, group?: symbol) => {
     const rounded = Math.round(clamp(next, min, max) / step) * step;
-    onChange(Number(rounded.toFixed(2)));
+    onChange(Number(rounded.toFixed(2)), group);
   };
 
   return (
@@ -264,13 +302,17 @@ function ScrubField({
         title={`Drag to adjust ${label.toLowerCase()} · double-click to reset`}
         onPointerDown={(e) => {
           e.preventDefault();
+          // Pointer capture keeps the input focused. Retire its typed draft
+          // so it cannot hide the live value throughout a drag.
+          setDraft(null);
+          typing.current = undefined;
           e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { startX: e.clientX, startValue: value };
+          drag.current = { startX: e.clientX, startValue: value, group: Symbol() };
         }}
         onPointerMove={(e) => {
           if (!drag.current) return;
           const steps = Math.round((e.clientX - drag.current.startX) / pixelsPerStep);
-          commit(drag.current.startValue + steps * step);
+          commit(drag.current.startValue + steps * step, drag.current.group);
         }}
         onPointerUp={() => {
           drag.current = null;
@@ -292,12 +334,23 @@ function ScrubField({
         min={min}
         max={max}
         value={draft ?? String(value)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowUp' || e.key === 'ArrowDown') typing.current = undefined;
+          if (e.key === 'Enter') e.currentTarget.blur();
+          if ((e.metaKey || e.ctrlKey) && ['z', 'y'].includes(e.key.toLowerCase())) {
+            setDraft(null);
+            typing.current = undefined;
+          }
+        }}
         onChange={(e) => {
           setDraft(e.target.value);
           const parsed = parseFloat(e.target.value);
-          if (!Number.isNaN(parsed)) commit(parsed);
+          if (!Number.isNaN(parsed)) {
+            const inputType = (e.nativeEvent as InputEvent).inputType;
+            commit(parsed, inputType ? (typing.current ??= Symbol()) : undefined);
+          }
         }}
-        onBlur={() => setDraft(null)}
+        onBlur={() => { setDraft(null); typing.current = undefined; }}
       />
       <span className="ft-field-unit">{unit}</span>
     </label>
@@ -432,6 +485,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
 
     return () => {
       unsubscribe();
+      manager.dispose();
       unsubscribeCustom();
       window.removeEventListener('keydown', handleKeyDown);
     };
@@ -674,10 +728,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
   const handleApplyPairing = async (headingFont: string, bodyFont: string) => {
     if (!managerRef.current) return;
     setJustApplied(false);
-    await Promise.all([
-      managerRef.current.applyFont('heading', headingFont),
-      managerRef.current.applyFont('body', bodyFont)
-    ]);
+    await managerRef.current.applyPairing(headingFont, bodyFont);
   };
 
   // Commit / Apply the selected options
@@ -806,14 +857,31 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
   }, [channelStates]);
 
   const numericLetterSpacing = parseSpacing(currentChannelState?.letterSpacing);
+  const emptySelection = scope.mode === 'only' && scope.included.length === 0;
+  const previewPaused = emptySelection && !classTargets.some((target) => target.id === activeChannelId);
   const scalePercent = Math.round((currentChannelState?.fontSizeScale ?? 1) * 100);
   const shortcutLabel = isMac ? '⌘ ⇧ F' : 'Ctrl Shift F';
   const sideClass = position === 'bottom-left' ? 'ft-left' : '';
+
+  const travel = (direction: 'undo' | 'redo') => {
+    setJustApplied(false);
+    managerRef.current?.[direction]();
+  };
 
   // Keyboard handling inside the panel
   const handleDrawerKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
     const target = e.target as HTMLElement;
     const isTyping = target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA';
+
+    const key = e.key.toLowerCase();
+    const numeric = target instanceof HTMLInputElement && target.type === 'number';
+    if ((!isTyping || numeric) && !target.isContentEditable && !e.altKey &&
+        (e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y')) {
+      e.preventDefault();
+      e.stopPropagation();
+      travel(key === 'y' || e.shiftKey ? 'redo' : 'undo');
+      return;
+    }
 
     if (e.key === 'Escape') {
       e.stopPropagation();
@@ -855,7 +923,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
         <>
           <div className="ft-status ft-status-pending" role="status">
             <span className="ft-dot" style={{ background: 'currentColor' }} />
-            <span>Previewing, not saved yet</span>
+            <span>{previewPaused ? 'Unsaved changes' : 'Previewing, not saved yet'}</span>
           </div>
           <div className="ft-footer-actions">
             <button
@@ -1059,6 +1127,19 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
             ))}
           </div>
 
+          {((previewPaused && activeTab === 'browse') || (emptySelection && activeTab === 'pairings')) && (
+              <div className="ft-notice ft-scope-warning" role="status">
+                <span>No targets selected. Preview is paused.</span>
+                <button
+                  type="button"
+                  className="ft-btn ft-btn-sm"
+                  onClick={() => managerRef.current?.setScopeMode('all')}
+                >
+                  Use whole page
+                </button>
+              </div>
+            )}
+
           {/* Tab 1: Fonts */}
           {activeTab === 'browse' && (
             <div className="ft-pane ft-pane-fonts" role="tabpanel" aria-label="Fonts">
@@ -1106,8 +1187,8 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     max={SPACING_RANGE.max}
                     step={0.5}
                     pixelsPerStep={6}
-                    onChange={(next) =>
-                      managerRef.current?.updateTypographyParams(activeChannelId, { letterSpacing: `${next}px` })
+                    onChange={(next, group) =>
+                      managerRef.current?.updateTypographyParams(activeChannelId, { letterSpacing: `${next}px` }, group)
                     }
                   />
                   <ScrubField
@@ -1119,10 +1200,10 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     max={SCALE_RANGE.max}
                     step={1}
                     pixelsPerStep={3}
-                    onChange={(next) =>
+                    onChange={(next, group) =>
                       managerRef.current?.updateTypographyParams(activeChannelId, {
                         fontSizeScale: Number((next / 100).toFixed(2))
-                      })
+                      }, group)
                     }
                   />
                   <button
@@ -1861,11 +1942,12 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     <button
                       key={format.id}
                       type="button"
-                      className="ft-chip"
+                      className="ft-chip ft-export-format"
                       aria-pressed={exportFramework === format.id}
                       onClick={() => setExportFramework(format.id)}
                     >
                       {format.label}
+                      {format.logo}
                     </button>
                   ))}
                 </div>
@@ -1895,7 +1977,31 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
             </div>
           )}
 
-          <div className="ft-footer">{renderFooter()}</div>
+          <div className="ft-footer">
+            <div className="ft-edit-actions" role="group" aria-label="Edit history">
+              <button
+                type="button"
+                className="ft-btn ft-btn-quiet ft-btn-icon ft-btn-sm"
+                aria-label="Undo"
+                title={isMac ? 'Undo (⌘Z)' : 'Undo (Ctrl+Z)'}
+                disabled={!managerRef.current?.canUndo}
+                onClick={() => travel('undo')}
+              >
+                <Undo2 size={15} />
+              </button>
+              <button
+                type="button"
+                className="ft-btn ft-btn-quiet ft-btn-icon ft-btn-sm"
+                aria-label="Redo"
+                title={isMac ? 'Redo (⌘⇧Z)' : 'Redo (Ctrl+Shift+Z)'}
+                disabled={!managerRef.current?.canRedo}
+                onClick={() => travel('redo')}
+              >
+                <Redo2 size={15} />
+              </button>
+            </div>
+            {renderFooter()}
+          </div>
         </div>
       )}
     </div>
