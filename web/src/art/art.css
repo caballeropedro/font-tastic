@@ -1,0 +1,99 @@
+@font-face {
+  font-family: 'Fraunces Art';
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./specimen.woff2') format('woff2');
+}
+
+/* Letterpress trails sit in the unused shoulders of the pinned demo. */
+.type-echo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.echo-stack {
+  position: absolute;
+  top: 19%;
+  left: 13%;
+  display: grid;
+  place-items: center;
+  font: var(--weight) min(18vw, 29svh)/1 'Fraunces Art', serif;
+  font-variation-settings: 'SOFT' 85, 'opsz' 94;
+  color: #adbaff;
+  transform: translate(-50%, -50%) rotate(var(--turn));
+  pointer-events: auto;
+}
+
+.echo-stack:last-child {
+  left: 86%;
+  top: 22%;
+  color: #a79afa;
+  font-size: min(13vw, 22svh);
+}
+
+.echo-stack i {
+  grid-area: 1 / 1;
+  font: inherit;
+  --shift: calc(var(--layer) * .047em);
+  transform: translate(calc(-1 * var(--shift)), var(--shift));
+  opacity: calc(1 - var(--layer) * .14);
+  color: transparent;
+  -webkit-text-stroke-width: 1px;
+  -webkit-text-stroke-color: #8296fe;
+}
+
+.echo-stack:last-child i {
+  transform: translate(var(--shift), var(--shift));
+  -webkit-text-stroke-color: #a698ff;
+}
+
+.echo-stack i:last-child {
+  color: inherit;
+  -webkit-text-stroke: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .echo-stack {
+    transition: font-weight 1s var(--ease), transform 1.2s var(--ease), color .45s;
+  }
+  .echo-stack i { transition: transform .75s var(--ease); }
+  .echo-stack:hover {
+    font-weight: 900;
+    color: #b8f4e7;
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  .echo-stack:hover i { transform: translateY(calc(var(--layer) * .018em)); }
+}
+
+@media (max-width: 1199px) {
+  .type-echo { display: contents; }
+  .echo-stack {
+    grid-column: 1;
+    grid-row: 4;
+    align-self: center;
+    justify-self: start;
+    position: relative;
+    left: 9%;
+    top: 0;
+    width: 0;
+    height: 0;
+    font-size: min(14vw, 96px);
+    pointer-events: none;
+    transform: rotate(var(--turn));
+  }
+  .echo-stack:last-child {
+    grid-row: 1;
+    left: 90%;
+    top: 0;
+    font-size: min(11vw, 80px);
+  }
+  .echo-stack i { position: absolute; }
+  .echo-stack i:nth-child(-n + 3) { display: none; }
+  .echo-stack i:not(:last-child) { -webkit-text-stroke-width: .65px; }
+  .hero-title .hero-half--a { margin-right: 21%; }
+  .hero-title .hero-half--b { margin-left: 21%; }
+
+}

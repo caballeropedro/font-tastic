@@ -1064,6 +1064,29 @@
   border: 1px solid #253452;
 }
 
+.font-scan {
+  width: 100%;
+  height: clamp(90px, 10vw, 144px);
+  background: radial-gradient(ellipse, #222d58, transparent 72%);
+}
+
+.channel-map {
+  display: block;
+  width: min(100%, 460px);
+  margin-top: 32px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .font-scan .scan-line {
+    animation: scan-type 3s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes scan-type {
+  from { transform: translateX(-100px); }
+  to { transform: translateX(100px); }
+}
+
 .docs .ui-code { color: #cddaff; }
 .docs .ui-code code { counter-reset: line; }
 .docs .ui-code .source-line::before {
@@ -1292,7 +1315,20 @@
   align-items: flex-end;
   justify-content: space-between;
   gap: 24px;
-  margin-bottom: 56px;
+}
+
+.log-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.log-actions [aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
+.log-body[hidden] {
+  display: none;
 }
 
 .log-head h2 {
@@ -1316,6 +1352,7 @@
 }
 
 .log-body {
+  margin-top: 56px;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 32px 40px;

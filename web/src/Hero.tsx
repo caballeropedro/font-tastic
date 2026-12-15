@@ -1,3 +1,4 @@
+import { TypeEcho } from './art/TypeEcho';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, CSSProperties } from 'react';
 import { generateFontExport } from '@font-tastic/core';
 import { Check, Copy } from 'lucide-react';
@@ -191,6 +192,7 @@ export function Hero({
         className="hero-stage"
         style={{ '--light-shift': `${(active - LAST / 2) * 3}%` } as CSSProperties}
       >
+        <TypeEcho step={active} />
         <h1 className="hero-title">
           <span ref={halfARef} className="hero-half hero-half--a">
             <span>Stop guessing.</span>

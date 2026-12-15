@@ -171,6 +171,15 @@ export function Docs({ heading, body }: { heading: FontOption; body: FontOption 
             <span className="ui-dot" style={{ background: '#10b981' }} />
             <span className="ui-frame-title">Detected on this page</span>
           </div>
+          <svg className="font-scan" viewBox="0 0 420 116" aria-hidden="true">
+            <path d="M0 25H420 M0 47H420 M0 88H420 M0 104H420" stroke="#485681" strokeDasharray="3 5" />
+            <g fill="none" stroke="#a5b4fc" strokeWidth="2">
+              <path d="M115 10H99V26 M99 90V106H115 M305 10H321V26 M321 90V106H305" />
+            </g>
+            <text x="210" y="88" textAnchor="middle" fontSize="84" fill="#c1cbff"
+              style={{ fontFamily: 'var(--font-heading)' }}>Aag</text>
+            <path className="scan-line" d="M210 6V110" stroke="#5ee6bc" strokeWidth="1.5" />
+          </svg>
           {detected ? (
             <dl className="ui-facts">
               <div>
@@ -211,6 +220,26 @@ export function Docs({ heading, body }: { heading: FontOption; body: FontOption 
             The component takes two optional props. Fonts are changed per channel, and each channel
             maps to a CSS variable and a set of elements.
           </p>
+          <svg className="channel-map" viewBox="0 0 380 190" aria-hidden="true">
+            <image href="/logo-header.svg" x="0" y="65" width="60" height="60" />
+            <g fill="none" strokeWidth="1.5">
+              <path d="M66 95C124 95 103 32 163 32" stroke="#80adff" />
+              <path d="M66 95H163" stroke="#b89aff" />
+              <path d="M66 95C124 95 103 158 163 158" stroke="#5ee6bc" />
+            </g>
+            {[
+              ['Headings', 'Hh', 'heading', '#80adff'],
+              ['Body & UI', 'Aa', 'body', '#b89aff'],
+              ['Code', '{}', 'mono', '#5ee6bc']
+            ].map(([label, sample, font, color], i) => (
+              <g key={font} transform={`translate(163 ${32 + i * 63})`} fill={color}>
+                <circle r="4" />
+                <text x="52" y="11" fontSize="34" textAnchor="middle"
+                  style={{ fontFamily: `var(--font-${font})` }}>{sample}</text>
+                <text x="100" y="6" fontSize="18" fill="#c4ccdf">{label}</text>
+              </g>
+            ))}
+          </svg>
         </div>
         <div className="split-show split-tables" data-reveal>
           <table>
