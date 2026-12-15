@@ -25,6 +25,7 @@ import {
   cssEscape
 } from '@font-tastic/core';
 import { DEVTOOL_CSS } from './styles';
+import { useScrubDrag } from './useScrubDrag';
 import { ScopeOverlay } from './ScopeOverlay';
 import {
   X,
@@ -124,9 +125,6 @@ const EXPORT_FORMATS: { id: ExportFormat; label: string; logo: React.ReactNode }
   { id: 'fontsource', label: 'Fontsource', logo: fontsourceLogo },
   { id: 'design-tokens', label: 'Design tokens', logo: figmaLogo }
 ];
-
-const SPACING_RANGE = { min: -4, max: 12 };
-const SCALE_RANGE = { min: 60, max: 200 };
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -271,7 +269,6 @@ function ScrubField({
   value,
   defaultValue,
   min,
-  max,
   step,
   pixelsPerStep,
   onChange
@@ -281,44 +278,38 @@ function ScrubField({
   value: number;
   defaultValue: number;
   min: number;
-  max: number;
   step: number;
   pixelsPerStep: number;
   onChange: (next: number, group?: symbol) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const drag = useRef<{ startX: number; startValue: number; group: symbol } | null>(null);
+  const drag = useScrubDrag();
 
   const typing = useRef<symbol | undefined>(undefined);
   const commit = (next: number, group?: symbol) => {
-    const rounded = Math.round(clamp(next, min, max) / step) * step;
+    if (!Number.isFinite(next)) return;
+    const rounded = Math.round(Math.max(next, min) / step) * step;
     onChange(Number(rounded.toFixed(2)), group);
   };
 
   return (
     <label className="ft-field">
+      {drag.indicator}
       <span
         className="ft-field-label"
         title={`Drag to adjust ${label.toLowerCase()} · double-click to reset`}
         onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return;
           e.preventDefault();
-          // Pointer capture keeps the input focused. Retire its typed draft
-          // so it cannot hide the live value throughout a drag.
           setDraft(null);
           typing.current = undefined;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { startX: e.clientX, startValue: value, group: Symbol() };
-        }}
-        onPointerMove={(e) => {
-          if (!drag.current) return;
-          const steps = Math.round((e.clientX - drag.current.startX) / pixelsPerStep);
-          commit(drag.current.startValue + steps * step, drag.current.group);
-        }}
-        onPointerUp={() => {
-          drag.current = null;
-        }}
-        onPointerCancel={() => {
-          drag.current = null;
+          const group = Symbol();
+          let pixels = 0;
+          const minPixels = (min - value) * pixelsPerStep / step;
+          drag.start(e, (dx) => {
+            pixels = Math.max(minPixels, pixels + dx);
+            commit(value + Math.round(pixels / pixelsPerStep) * step, group);
+          });
         }}
         onDoubleClick={() => {
           setDraft(null);
@@ -332,7 +323,6 @@ function ScrubField({
         inputMode="decimal"
         step={step}
         min={min}
-        max={max}
         value={draft ?? String(value)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') typing.current = undefined;
@@ -1183,8 +1173,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     unit="px"
                     value={numericLetterSpacing}
                     defaultValue={0}
-                    min={SPACING_RANGE.min}
-                    max={SPACING_RANGE.max}
+                    min={-4}
                     step={0.5}
                     pixelsPerStep={6}
                     onChange={(next, group) =>
@@ -1196,8 +1185,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     unit="%"
                     value={scalePercent}
                     defaultValue={100}
-                    min={SCALE_RANGE.min}
-                    max={SCALE_RANGE.max}
+                    min={60}
                     step={1}
                     pixelsPerStep={3}
                     onChange={(next, group) =>
