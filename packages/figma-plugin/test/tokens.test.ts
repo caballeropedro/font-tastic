@@ -79,3 +79,18 @@ describe('parseFontSize / parseLineHeight', () => {
     expect(parseLineHeight('1.4')).toBe(1.4);
   });
 });
+
+describe('fonts detected from a web app', () => {
+  it('reads Next.js font names', () => {
+    const parsed = parseExport(JSON.stringify({
+      font: { heading: { $type: 'fontFamily', $value: '__Space_Grotesk_d65c78' }, body: { $type: 'fontFamily', $value: '__Inter_aaf875' } },
+      typography: { body: { $type: 'typography', $value: { fontFamily: '{font.body}', fontWeight: 400, fontSize: '16px', lineHeight: 1.5 } } }
+    }));
+    expect(parsed.fonts).toEqual({ heading: 'Space Grotesk', body: 'Inter' });
+    expect(parsed.styles[0].family).toBe('Inter');
+  });
+
+  it('explains when the app only uses system fonts', () => {
+    expect(() => parseExport(JSON.stringify({ font: { body: { $value: 'system-ui' } } }))).toThrow(/system fonts/);
+  });
+});

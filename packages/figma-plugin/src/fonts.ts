@@ -54,3 +54,37 @@ export function pickStyle(styles: string[], weight: number): string | undefined 
   }
   return best;
 }
+
+/**
+ * Turns the family name a web app uses into the name Figma knows:
+ * Next.js "__Space_Grotesk_d65c78" -> "Space Grotesk", @fontsource "Inter Variable" -> "Inter".
+ */
+export function cleanFamily(name: string): string {
+  let family = name.trim().replace(/^['"]+|['"]+$/g, '').trim();
+  const next = /^__(.+?)(?:_Fallback)?_[0-9a-f]{5,}$/i.exec(family);
+  if (next) family = next[1].replace(/_/g, ' ');
+  return family.replace(/\s+variable$/i, '').trim();
+}
+
+const GENERIC = /^(serif|sans-serif|monospace|cursive|fantasy|emoji|math|fangsong|system-ui|ui-[a-z-]+|-apple-system|blinkmacsystemfont|inherit|initial|unset)$/i;
+
+/** True for CSS generic families and framework fallbacks, which are no font Figma can use. */
+export function isGenericFamily(name: string): boolean {
+  const family = name.trim().replace(/^['"]+|['"]+$/g, '');
+  return GENERIC.test(family) || /(^__.+_Fallback_[0-9a-f]+$)|\sfallback$/i.test(family);
+}
+
+/** Key for comparing family names: "JetBrains Mono", "jetbrains-mono" and "JetBrainsMono" match. */
+export function familyKey(name: string): string {
+  return cleanFamily(name).toLowerCase().replace(/[^a-z0-9]/g, '');
+}
+
+/** First usable family of a CSS font stack, cleaned; undefined when it only has generic families. */
+export function familyFromStack(stack: string): string | undefined {
+  for (const part of stack.split(',')) {
+    if (!part.trim() || isGenericFamily(part)) continue;
+    const family = cleanFamily(part);
+    if (family) return family;
+  }
+  return undefined;
+}

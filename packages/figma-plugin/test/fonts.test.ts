@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isItalic, pickStyle, styleWeight } from '../src/fonts';
+import { cleanFamily, familyFromStack, familyKey, isItalic, pickStyle, styleWeight } from '../src/fonts';
 
 describe('styleWeight', () => {
   it('reads Figma style names as CSS weights', () => {
@@ -47,5 +47,26 @@ describe('pickStyle', () => {
 
   it('returns undefined for a family with no styles', () => {
     expect(pickStyle([], 400)).toBeUndefined();
+  });
+});
+
+describe('web font names', () => {
+  it('cleans framework family names', () => {
+    expect(cleanFamily('__Inter_d65c78')).toBe('Inter');
+    expect(cleanFamily("'__Space_Grotesk_a1b2c3'")).toBe('Space Grotesk');
+    expect(cleanFamily('Inter Variable')).toBe('Inter');
+    expect(cleanFamily('"JetBrains Mono"')).toBe('JetBrains Mono');
+  });
+
+  it('picks the first real family of a stack', () => {
+    expect(familyFromStack('__Inter_d65c78, __Inter_Fallback_d65c78')).toBe('Inter');
+    expect(familyFromStack('system-ui, -apple-system, "Roboto", sans-serif')).toBe('Roboto');
+    expect(familyFromStack('ui-sans-serif, system-ui, sans-serif')).toBeUndefined();
+    expect(familyFromStack('Inter Fallback')).toBeUndefined();
+  });
+
+  it('matches names regardless of spacing and case', () => {
+    expect(familyKey('JetBrains Mono')).toBe(familyKey('jetbrains-mono'));
+    expect(familyKey('__Space_Grotesk_d65c78')).toBe(familyKey('Space Grotesk'));
   });
 });

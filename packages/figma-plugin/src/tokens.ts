@@ -2,6 +2,7 @@
  * Reads the design tokens JSON that Font-Tastic exports (W3C DTCG format) and turns it into
  * a plain description of the text styles to create. No Figma APIs here, so it can be unit tested.
  */
+import { familyFromStack } from './fonts';
 
 export type FontRole = 'heading' | 'body' | 'mono';
 
@@ -43,8 +44,7 @@ function fontFamilyFrom(value: unknown): string | undefined {
   // DTCG allows a single family or a list (a font stack); Figma needs one family.
   const first = Array.isArray(value) ? value[0] : value;
   if (typeof first !== 'string') return undefined;
-  const family = first.split(',')[0]?.trim().replace(/^['"]+|['"]+$/g, '');
-  return family || undefined;
+  return familyFromStack(first);
 }
 
 /** Follows a reference like "{font.heading}" to the token it points to. */
@@ -146,6 +146,9 @@ export function parseExport(text: string): ParsedExport {
   }
 
   if (styles.length === 0 && Object.keys(fonts).length === 0) {
+    if (isObject(fontGroup) && Object.keys(fontGroup).length > 0) {
+      throw new Error('These tokens only name system fonts (like system-ui or sans-serif), which Figma cannot use. Pick a font in Font-Tastic and export again.');
+    }
     throw new Error('No Font-Tastic tokens found. Paste the "Design tokens" export from the Font-Tastic widget.');
   }
 

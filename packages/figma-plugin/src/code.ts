@@ -4,7 +4,7 @@
  *
  * This file runs in Figma's plugin sandbox; the panel (ui.html) only sends the pasted text.
  */
-import { pickStyle } from './fonts';
+import { familyKey, pickStyle } from './fonts';
 import { FontRole, ParsedExport, TextStyleSpec, parseExport } from './tokens';
 
 const COLLECTION_NAME = 'Font-Tastic';
@@ -22,7 +22,7 @@ async function getFontIndex() {
   if (fontIndex) return fontIndex;
   const index = new Map<string, { family: string; styles: string[] }>();
   for (const font of await figma.listAvailableFontsAsync()) {
-    const key = font.fontName.family.toLowerCase();
+    const key = familyKey(font.fontName.family);
     const entry = index.get(key) ?? { family: font.fontName.family, styles: [] };
     entry.styles.push(font.fontName.style);
     index.set(key, entry);
@@ -35,7 +35,7 @@ async function getFontIndex() {
 async function resolveFonts(parsed: ParsedExport): Promise<ResolvedStyle[]> {
   const index = await getFontIndex();
   return parsed.styles.map((spec) => {
-    const entry = index.get(spec.family.toLowerCase());
+    const entry = index.get(familyKey(spec.family));
     const style = entry ? pickStyle(entry.styles, spec.weight) : undefined;
     return entry && style ? { ...spec, family: entry.family, fontName: { family: entry.family, style } } : spec;
   });
@@ -72,7 +72,8 @@ async function syncVariables(parsed: ParsedExport, styles: ResolvedStyle[]) {
   const families = new Map<FontRole, Variable>();
   const weights = new Map<FontRole, Variable>();
   for (const [role, family] of Object.entries(parsed.fonts) as [FontRole, string][]) {
-    families.set(role, await upsertVariable(collection, `font/${role}`, 'STRING', family));
+    const figmaFamily = styles.find((s) => s.role === role && s.fontName)?.fontName?.family ?? family;
+    families.set(role, await upsertVariable(collection, `font/${role}`, 'STRING', figmaFamily));
   }
   for (const style of styles) {
     if (style.role && style.role !== 'mono' && !weights.has(style.role)) {
