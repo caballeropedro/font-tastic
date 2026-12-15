@@ -17,6 +17,45 @@ export interface Release {
 // Newest first. Add a new entry at the top for every release.
 export const RELEASES: Release[] = [
   {
+    version: '0.3.0',
+    date: '2026-12-15',
+    title: 'Give each element its own typography',
+    summary:
+      'Try different fonts on two paragraphs, adjust their sizes independently and undo a change without losing the rest of your work.',
+    changes: [
+      {
+        kind: 'new',
+        title: 'Edit each pick separately',
+        description:
+          'Choose Only selected in Targets. Pick elements on the page, then switch between them in Fonts to set their font, spacing and size.'
+      },
+      {
+        kind: 'new',
+        title: 'Undo and redo',
+        description:
+          'Use the panel buttons or Ctrl+Z and Ctrl+Shift+Z. On macOS, use Cmd instead of Ctrl. One drag counts as one edit.'
+      },
+      {
+        kind: 'new',
+        title: 'Bring typography into Figma',
+        description:
+          'Copy Design tokens from Export and paste them into Font-Tastic for Figma to create or update text styles and variables for Headings, Body and Code.'
+      },
+      {
+        kind: 'improved',
+        title: 'Keep dragging across screen edges',
+        description:
+          'Drag Spacing or Size as far as you need in browsers that support pointer lock. Release the mouse or press Escape to stop.'
+      },
+      {
+        kind: 'fixed',
+        title: 'More accurate previews',
+        description:
+          'Size now scales from each element’s original font size. Picking a radio button or checkbox inside a text label targets the visible label.'
+      }
+    ]
+  },
+  {
     version: '0.2.1',
     date: '2026-11-21',
     title: 'Choose exactly what changes',

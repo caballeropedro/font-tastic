@@ -38,12 +38,14 @@ Font-Tastic puts the font picker inside your running app, so you judge every fon
 - **Three independent channels.** Change Headings (`h1` to `h6`), Body & UI, and Code / Mono separately.
 - **100+ Google Fonts, plus your own.** Browse the built-in catalog, or import a `.woff2`, `.woff`, `.ttf` or `.otf` from your machine or a URL.
 - **Pairings and shuffle.** Apply a curated pairing in one click, or randomize.
-- **Fine-tuning.** Adjust letter spacing and size scale live, without touching CSS.
-- **Apply or cancel.** Changes are a preview until you press Apply. Applied fonts are saved in your browser, so they stay on across reloads while you work, and every applied set goes into a history you can return to. Cancel puts back what you had.
-- **Choose what changes.** In the Targets tab, click elements on your page to ignore them, or switch to *Only selected* and change just the parts you pick. Select all / Deselect all reset it, and selected (green) and ignored (red) elements are highlighted on the page.
+- **Fine-tuning.** Drag the Spacing or Size label sideways, or type a value. Size scales each element from its original size. Double-click a label to reset it.
+- **Undo and redo.** Use the panel buttons or press Ctrl+Z and Ctrl+Shift+Z while the panel has focus. On macOS, use Cmd instead of Ctrl. A continuous drag counts as one edit.
+- **Apply or discard.** Apply saves your settings in this browser across reloads. Discard returns to the last applied settings. Revisit earlier sets in Saved.
+- **Edit individual elements.** In **Targets**, choose **Only selected** and pick elements on the page. Choose **Edit** or switch targets in **Fonts** to give each pick its own font, size and spacing. In **Whole page**, pick elements to ignore instead.
 - **Fonts by class.** Give any CSS class, like `.card-title`, its own font, spacing and size. It is saved with Apply and included in Export.
 - **Group boxes.** Outline every element each channel controls, so you can see what a change affects.
 - **One-click export.** Copy the result as an HTML `<link>`, CSS variables, Tailwind v3 config, Tailwind v4 `@theme`, `@fontsource` install commands, or Next.js `next/font`.
+- **Design tokens for Figma.** Choose **Export → Design tokens** and paste the JSON into [Font-Tastic for Figma](./packages/figma-plugin) to create or update text styles and variables for Headings, Body and Code.
 - **Development only.** Render it behind a dev check and it never ships to production.
 
 ## Quick start
