@@ -713,8 +713,10 @@
   line-height: 1;
   font-weight: var(--line-weight);
   letter-spacing: var(--line-spacing);
-  color: transparent;
-  -webkit-text-stroke: 1.5px #566ed8;
+  /* Cover overlapping glyph contours, leaving the outer half of the stroke. */
+  color: var(--paper);
+  paint-order: stroke fill;
+  -webkit-text-stroke: 3px #566ed8;
   pointer-events: none;
   z-index: -1;
 }
@@ -952,7 +954,7 @@
     right: 6%;
     transform: none;
     font-size: calc(12vw * var(--line-scale));
-    -webkit-text-stroke-width: 1px;
+    -webkit-text-stroke-width: 2px;
   }
   .typeline { column-gap: 0; }
   .typeline h2 { margin-bottom: 6vw; }
