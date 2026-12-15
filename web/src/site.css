@@ -1066,27 +1066,41 @@
   border: 1px solid #253452;
 }
 
-.font-scan {
-  width: 100%;
-  height: clamp(90px, 10vw, 144px);
-  background: radial-gradient(ellipse, #222d58, transparent 72%);
+.font-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin: 12px 0 24px;
+  container-type: inline-size;
+  text-align: center;
+}
+
+.font-comparison > div + div {
+  border-left: 1px solid #334462;
+}
+
+.font-comparison dt {
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.font-comparison dd {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+
+.font-comparison span {
+  display: block;
+  margin: 4px 0 14px;
+  color: var(--paper);
+  font-size: clamp(40px, 14cqi, 88px);
+  line-height: 1.12;
+  letter-spacing: -0.045em;
 }
 
 .channel-map {
   display: block;
   width: min(100%, 460px);
   margin-top: 32px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .font-scan .scan-line {
-    animation: scan-type 3s ease-in-out infinite alternate;
-  }
-}
-
-@keyframes scan-type {
-  from { transform: translateX(-100px); }
-  to { transform: translateX(100px); }
 }
 
 .docs .ui-code { color: #cddaff; }

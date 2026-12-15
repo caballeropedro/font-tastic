@@ -171,42 +171,40 @@ export function Docs({ heading, body }: { heading: FontOption; body: FontOption 
             <span className="ui-dot" style={{ background: '#10b981' }} />
             <span className="ui-frame-title">Detected on this page</span>
           </div>
-          <svg className="font-scan" viewBox="0 0 420 116" aria-hidden="true">
-            <path d="M0 25H420 M0 47H420 M0 88H420 M0 104H420" stroke="#485681" strokeDasharray="3 5" />
-            <g fill="none" stroke="#a5b4fc" strokeWidth="2">
-              <path d="M115 10H99V26 M99 90V106H115 M305 10H321V26 M321 90V106H305" />
-            </g>
-            <text x="210" y="88" textAnchor="middle" fontSize="84" fill="#c1cbff"
-              style={{ fontFamily: 'var(--font-heading)' }}>Aag</text>
-            <path className="scan-line" d="M210 6V110" stroke="#5ee6bc" strokeWidth="1.5" />
-          </svg>
           {detected ? (
-            <dl className="ui-facts">
-              <div>
-                <dt>Tailwind CSS</dt>
-                <dd>
-                  {detected.isTailwindDetected
-                    ? `Found${detected.tailwindVersion ? `, ${detected.tailwindVersion}` : ''}`
-                    : 'Not found'}
-                </dd>
-              </div>
-              {variables.map((v) => (
-                <div key={v.name}>
-                  <dt>
-                    <code>{v.name}</code>
-                  </dt>
-                  <dd>{firstFamily(v.value)}</dd>
+            <>
+              <dl className="font-comparison">
+                {(['heading', 'body'] as const).map((role) => (
+                  <div key={role}>
+                    <dt>{role === 'heading' ? 'Headings' : 'Body'}</dt>
+                    <dd>
+                      <span aria-hidden="true" style={{ fontFamily: detected.computedFonts[role] }}>
+                        Aag
+                      </span>
+                      {firstFamily(detected.computedFonts[role])}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <dl className="ui-facts">
+                <div>
+                  <dt>Tailwind CSS</dt>
+                  <dd>
+                    {detected.isTailwindDetected
+                      ? `Found${detected.tailwindVersion ? `, ${detected.tailwindVersion}` : ''}`
+                      : 'Not found'}
+                  </dd>
                 </div>
-              ))}
-              <div>
-                <dt>Headings render in</dt>
-                <dd>{firstFamily(detected.computedFonts.heading)}</dd>
-              </div>
-              <div>
-                <dt>Body renders in</dt>
-                <dd>{firstFamily(detected.computedFonts.body)}</dd>
-              </div>
-            </dl>
+                {variables.map((v) => (
+                  <div key={v.name}>
+                    <dt>
+                      <code>{v.name}</code>
+                    </dt>
+                    <dd>{firstFamily(v.value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
           ) : (
             <p className="ui-facts-wait">Scanning this page.</p>
           )}
