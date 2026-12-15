@@ -22,9 +22,11 @@ import {
   ScopeState,
   ScopeToggleAction,
   ClassTarget,
+  elementTargetId,
   cssEscape
 } from '@font-tastic/core';
 import { DEVTOOL_CSS } from './styles';
+import { useScrubDrag } from './useScrubDrag';
 import { ScopeOverlay } from './ScopeOverlay';
 import {
   X,
@@ -124,9 +126,6 @@ const EXPORT_FORMATS: { id: ExportFormat; label: string; logo: React.ReactNode }
   { id: 'fontsource', label: 'Fontsource', logo: fontsourceLogo },
   { id: 'design-tokens', label: 'Design tokens', logo: figmaLogo }
 ];
-
-const SPACING_RANGE = { min: -4, max: 12 };
-const SCALE_RANGE = { min: 60, max: 200 };
 
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
@@ -271,7 +270,6 @@ function ScrubField({
   value,
   defaultValue,
   min,
-  max,
   step,
   pixelsPerStep,
   onChange
@@ -281,44 +279,38 @@ function ScrubField({
   value: number;
   defaultValue: number;
   min: number;
-  max: number;
   step: number;
   pixelsPerStep: number;
   onChange: (next: number, group?: symbol) => void;
 }) {
   const [draft, setDraft] = useState<string | null>(null);
-  const drag = useRef<{ startX: number; startValue: number; group: symbol } | null>(null);
+  const drag = useScrubDrag();
 
   const typing = useRef<symbol | undefined>(undefined);
   const commit = (next: number, group?: symbol) => {
-    const rounded = Math.round(clamp(next, min, max) / step) * step;
+    if (!Number.isFinite(next)) return;
+    const rounded = Math.round(Math.max(next, min) / step) * step;
     onChange(Number(rounded.toFixed(2)), group);
   };
 
   return (
     <label className="ft-field">
+      {drag.indicator}
       <span
         className="ft-field-label"
         title={`Drag to adjust ${label.toLowerCase()} · double-click to reset`}
         onPointerDown={(e) => {
+          if (!e.isPrimary || e.button !== 0) return;
           e.preventDefault();
-          // Pointer capture keeps the input focused. Retire its typed draft
-          // so it cannot hide the live value throughout a drag.
           setDraft(null);
           typing.current = undefined;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          drag.current = { startX: e.clientX, startValue: value, group: Symbol() };
-        }}
-        onPointerMove={(e) => {
-          if (!drag.current) return;
-          const steps = Math.round((e.clientX - drag.current.startX) / pixelsPerStep);
-          commit(drag.current.startValue + steps * step, drag.current.group);
-        }}
-        onPointerUp={() => {
-          drag.current = null;
-        }}
-        onPointerCancel={() => {
-          drag.current = null;
+          const group = Symbol();
+          let pixels = 0;
+          const minPixels = (min - value) * pixelsPerStep / step;
+          drag.start(e, (dx) => {
+            pixels = Math.max(minPixels, pixels + dx);
+            commit(value + Math.round(pixels / pixelsPerStep) * step, group);
+          });
         }}
         onDoubleClick={() => {
           setDraft(null);
@@ -332,7 +324,6 @@ function ScrubField({
         inputMode="decimal"
         step={step}
         min={min}
-        max={max}
         value={draft ?? String(value)}
         onKeyDown={(e) => {
           if (e.key === 'ArrowUp' || e.key === 'ArrowDown') typing.current = undefined;
@@ -539,31 +530,39 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
     FALLBACK_COLORS[id] ||
     '#949494';
 
-  // Built-in channels plus one per class target
-  const allChannels = useMemo(
-    () => [...CHANNELS, ...classTargets.map((t) => ({ id: t.id, label: `.${t.className}` }))],
-    [classTargets]
-  );
+  const elementTargets = useMemo(() => scope.included.map(({ selector, label }) => ({
+    id: elementTargetId(selector), label: label.replace(/^\S+ "(.*)"$/, '$1'), selector
+  })), [scope.included]);
+  const sharedChannels = [...CHANNELS, ...classTargets.map((t) => ({ id: t.id, label: `.${t.className}` }))];
+  const allChannels = [...sharedChannels, ...elementTargets];
+  const activeTarget = elementTargets.find(t => t.id === activeChannelId);
 
-  // Channels to show for a saved entry: the built-ins plus any class it saved
   const entryChannels = (entry: TypographyHistoryEntry) => [
     ...CHANNELS,
     ...Object.keys(entry.channels)
       .filter((id) => id.startsWith('class:'))
-      .map((id) => ({ id, label: `.${id.slice('class:'.length)}` }))
+      .map((id) => ({ id, label: `.${id.slice('class:'.length)}` })),
+    ...(entry.scope?.included ?? []).map(({ selector, label }) => ({ id: elementTargetId(selector), label }))
   ];
 
-  // If the active class target was removed, fall back to Headings
+  // Open the newest pick without overriding a manual switch on every preview.
+  const newestPick = elementTargets[elementTargets.length - 1]?.id;
+  const previousPick = useRef<string>();
   useEffect(() => {
-    if (mounted && !allChannels.some((c) => c.id === activeChannelId)) {
-      setActiveChannelId('heading');
+    if (!mounted) return;
+    if (newestPick && previousPick.current !== newestPick &&
+        (previousPick.current || !activeTarget)) {
+      setActiveChannelId(newestPick);
+    } else if (!channelStates.has(activeChannelId)) {
+      setActiveChannelId(newestPick ?? 'heading');
     }
-  }, [mounted, allChannels, activeChannelId]);
+    previousPick.current = newestPick;
+  }, [mounted, newestPick, activeTarget, channelStates, activeChannelId]);
 
-  // Leaving the panel ends pick mode
+  // An editor should never leave the page intercepting clicks.
   useEffect(() => {
-    if (!isOpen) setIsPicking(false);
-  }, [isOpen]);
+    if (!isOpen || activeTab !== 'targets') setIsPicking(false);
+  }, [isOpen, activeTab]);
 
   const handlePicked = useCallback((action: ScopeToggleAction, label: string) => {
     setPickNotice(
@@ -786,29 +785,34 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
     });
   }, [channelStates, projectState]);
 
-  // CSS for class targets that have a font, added to every export format
-  const classExportCss = useMemo(() => {
-    const rules = classTargets
+  // Custom targets have their own CSS outside the shared font variables.
+  const targetExportCss = useMemo(() => {
+    const targets = [
+      ...classTargets.map(t => ({ id: t.id, selector: `.${cssEscape(t.className)}` })),
+      ...elementTargets
+    ];
+    const rules = targets
       .map((t) => {
         const st = channelStates.get(t.id);
-        if (!st?.selectedFont) return '';
+        if (!st || !isCustomized(st)) return '';
         const generic = genericFor(allFonts.find((f) => f.family === st.selectedFont)?.category);
         const extra = [
+          st.selectedFont ? `  font-family: "${st.selectedFont}", ${generic};` : '',
           parseSpacing(st.letterSpacing) !== 0 ? `  letter-spacing: ${st.letterSpacing};` : '',
           (st.fontSizeScale ?? 1) !== 1 ? `  font-size: ${st.fontSizeScale}em;` : ''
         ].filter(Boolean);
-        return [`.${cssEscape(t.className)} {`, `  font-family: "${st.selectedFont}", ${generic};`, ...extra, '}'].join('\n');
+        return [`${t.selector} {`, ...extra, '}'].join('\n');
       })
       .filter(Boolean);
     if (rules.length === 0) return '';
-    const families = classTargets
+    const families = targets
       .map((t) => channelStates.get(t.id)?.selectedFont)
       .filter((f): f is string => Boolean(f));
     return [
-      `/* Fonts by class. Load ${Array.from(new Set(families)).join(', ')} the same way as the fonts above. */`,
+      ...(families.length ? [`/* Load ${Array.from(new Set(families)).join(', ')} with the fonts above. */`] : []),
       ...rules
     ].join('\n');
-  }, [classTargets, channelStates, allFonts]);
+  }, [classTargets, elementTargets, channelStates, allFonts]);
 
   const exportBlocks: { key: string; code: string }[] = useMemo(() => {
     let base: { key: string; code: string }[];
@@ -832,14 +836,14 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
         ];
         break;
       case 'design-tokens':
-        // JSON for Tokens Studio / Figma; the class CSS below would not fit in it
+        // JSON for Tokens Studio / Figma; the target CSS below would not fit in it
         return [{ key: 'tokens', code: exportData.designTokensSnippet }];
       default:
         base = [{ key: 'next', code: exportData.nextConfigSnippet }];
         break;
     }
-    return classExportCss ? [...base, { key: 'classes', code: classExportCss }] : base;
-  }, [exportFramework, exportData, classExportCss]);
+    return targetExportCss ? [...base, { key: 'targets', code: targetExportCss }] : base;
+  }, [exportFramework, exportData, targetExportCss]);
 
   // Custom properties only: the detector also reports vendor properties such as -webkit-font-smoothing
   const detectedVariables = useMemo(
@@ -1144,37 +1148,70 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
           {activeTab === 'browse' && (
             <div className="ft-pane ft-pane-fonts" role="tabpanel" aria-label="Fonts">
               <div className="ft-pane-top">
-                {/* Channel switcher: each channel shows its current font, set in that font */}
-                <div className="ft-channels">
-                  {allChannels.map((channel) => {
-                    const font = channelStates.get(channel.id)?.selectedFont;
-                    return (
-                      <button
-                        key={channel.id}
-                        type="button"
-                        className="ft-channel"
-                        aria-pressed={activeChannelId === channel.id}
-                        onClick={() => setActiveChannelId(channel.id)}
-                        title={
-                          projectState?.recommendedChannels.find((c) => c.id === channel.id)?.description ||
-                          managerRef.current?.getChannels().find((c) => c.id === channel.id)?.description
-                        }
+                {elementTargets.length > 0 ? (
+                  <div className="ft-picked-editor">
+                    <label>
+                      <span className="ft-channel-label">
+                        <span className="ft-dot" style={{ background: channelColor(activeChannelId) }} />
+                        {activeTarget ? 'Editing target' : 'Editing group'}
+                      </span>
+                      <select
+                        aria-label="Editing target or group"
+                        value={activeChannelId}
+                        title={activeTarget?.selector}
+                        onChange={(e) => setActiveChannelId(e.target.value)}
                       >
-                        <span className="ft-channel-label">
-                          <span className="ft-dot" style={{ background: channelColor(channel.id) }} />
-                          {channel.label}
-                        </span>
-                        {font ? (
-                          <Specimen family={font} category={fontCategory(font)} className="ft-channel-font">
-                            {font}
-                          </Specimen>
-                        ) : (
-                          <span className="ft-channel-font ft-channel-font-default">Project default</span>
+                        <optgroup label="Picked elements">
+                          {elementTargets.map((target, index) => (
+                            <option key={target.id} value={target.id}>{index + 1}. {target.label}</option>
+                          ))}
+                        </optgroup>
+                        <optgroup label="Groups within selection">
+                          {CHANNELS.map(group => <option key={group.id} value={group.id}>{group.label}</option>)}
+                        </optgroup>
+                        {classTargets.length > 0 && (
+                          <optgroup label="Classes">
+                            {classTargets.map(t => <option key={t.id} value={t.id}>.{t.className}</option>)}
+                          </optgroup>
                         )}
-                      </button>
-                    );
-                  })}
-                </div>
+                      </select>
+                    </label>
+                    <span className="ft-channel-font" title={currentChannelState?.selectedFont ?? undefined}>
+                      {currentChannelState?.selectedFont ?? 'Inherited'}
+                    </span>
+                  </div>
+                ) : (
+                  <div className="ft-channels">
+                    {sharedChannels.map((channel) => {
+                      const font = channelStates.get(channel.id)?.selectedFont;
+                      return (
+                        <button
+                          key={channel.id}
+                          type="button"
+                          className="ft-channel"
+                          aria-pressed={activeChannelId === channel.id}
+                          onClick={() => setActiveChannelId(channel.id)}
+                          title={
+                            projectState?.recommendedChannels.find((c) => c.id === channel.id)?.description ||
+                            managerRef.current?.getChannels().find((c) => c.id === channel.id)?.description
+                          }
+                        >
+                          <span className="ft-channel-label">
+                            <span className="ft-dot" style={{ background: channelColor(channel.id) }} />
+                            {channel.label}
+                          </span>
+                          {font ? (
+                            <Specimen family={font} category={fontCategory(font)} className="ft-channel-font">
+                              {font}
+                            </Specimen>
+                          ) : (
+                            <span className="ft-channel-font ft-channel-font-default">Project default</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
 
                 {/* Fine-tuning for the active channel */}
                 <div className="ft-row">
@@ -1183,8 +1220,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     unit="px"
                     value={numericLetterSpacing}
                     defaultValue={0}
-                    min={SPACING_RANGE.min}
-                    max={SPACING_RANGE.max}
+                    min={-4}
                     step={0.5}
                     pixelsPerStep={6}
                     onChange={(next, group) =>
@@ -1196,8 +1232,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     unit="%"
                     value={scalePercent}
                     defaultValue={100}
-                    min={SCALE_RANGE.min}
-                    max={SCALE_RANGE.max}
+                    min={60}
                     step={1}
                     pixelsPerStep={3}
                     onChange={(next, group) =>
@@ -1211,8 +1246,8 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     className="ft-btn ft-btn-quiet ft-btn-icon"
                     disabled={!isCustomized(currentChannelState)}
                     onClick={() => managerRef.current?.resetChannel(activeChannelId)}
-                    aria-label={`Reset ${activeChannelLabel} to the project default`}
-                    title={`Reset ${activeChannelLabel} to the project default`}
+                    aria-label={`Reset ${activeChannelLabel} to ${activeTarget ? 'inherited styles' : 'the project default'}`}
+                    title={`Reset ${activeChannelLabel} to ${activeTarget ? 'inherited styles' : 'the project default'}`}
                   >
                     <RotateCcw size={14} />
                   </button>
@@ -1433,7 +1468,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
 
                 <div className="ft-list-head">
                   <span className="ft-caption ft-num">
-                    {filteredFonts.length} {filteredFonts.length === 1 ? 'font' : 'fonts'} for {activeChannelLabel}
+                    {filteredFonts.length} {filteredFonts.length === 1 ? 'font' : 'fonts'} for {activeTarget ? 'this target' : activeChannelLabel}
                   </span>
                   {filteredFonts.length > 1 && <span className="ft-kbd ft-hide-narrow">↑ ↓ to preview</span>}
                 </div>
@@ -1543,7 +1578,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                 <p className="ft-caption" style={{ margin: '8px 0' }}>
                   {scope.mode === 'all'
                     ? 'Every matching element changes. Pick elements to ignore them.'
-                    : 'Only the elements you pick change, along with everything inside them.'}
+                    : 'Each pick has its own font, size and spacing. Choose Edit to adjust it and its contents.'}
                 </p>
 
                 <div className="ft-target-actions">
@@ -1617,9 +1652,16 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                             {entry.selector}
                           </span>
                           <span className="ft-target-side">
-                            <span className={`ft-pill ${entry.kind === 'selected' ? 'ft-pill-applied' : 'ft-pill-ignored'}`}>
-                              {entry.kind === 'selected' ? 'Selected' : 'Ignored'}
-                            </span>
+                            {entry.kind === 'selected' ? (
+                              <button
+                                type="button"
+                                className="ft-btn ft-btn-sm"
+                                onClick={() => editChannelFonts(elementTargetId(entry.selector))}
+                                aria-label={`Edit ${entry.label}`}
+                              >
+                                Edit
+                              </button>
+                            ) : <span className="ft-pill ft-pill-ignored">Ignored</span>}
                             <button
                               type="button"
                               className="ft-btn ft-btn-quiet ft-btn-sm ft-btn-icon"

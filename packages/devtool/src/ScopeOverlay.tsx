@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { describeElement, FontOverrideManager, ScopeState, ScopeToggleAction } from '@font-tastic/core';
+import { describeElement, getTypographyTarget, FontOverrideManager, ScopeState, ScopeToggleAction } from '@font-tastic/core';
 
 interface MarkBox {
   key: string;
@@ -75,7 +75,7 @@ export function ScopeOverlay({
       const target = e.target;
       if (!(target instanceof Element) || isDevtoolElement(target)) return null;
       if (target === document.documentElement) return null;
-      return target;
+      return getTypographyTarget(target);
     };
 
     const onMove = (e: MouseEvent) => {

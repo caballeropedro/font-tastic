@@ -42,6 +42,8 @@ export interface ChannelConfig {
   customSelector?: string;
   /** Set when this channel targets a CSS class instead of a built-in group. */
   className?: string;
+  /** Directly picked page element, independent of the shared channels. */
+  elementTarget?: boolean;
 }
 
 export interface ChannelState {
@@ -87,6 +89,7 @@ export interface TypographyHistoryEntry {
   timestamp: number;
   label: string;
   channels: Record<string, ChannelState>;
+  scope?: ScopeState;
 }
 
 export interface DetectedToken {

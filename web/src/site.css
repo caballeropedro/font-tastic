@@ -252,6 +252,11 @@
   display: inline-block;
 }
 
+/* Let the picker hit the text without making the full headline grid clickable. */
+.ft-picking .hero-half > span {
+  pointer-events: auto;
+}
+
 .hero-half--a {
   grid-row: 1;
 }
@@ -606,7 +611,12 @@
 }
 
 .ui-font-note {
-  flex: none;
+  /* Leave room for the specimen when the row is scaled up. */
+  flex: 0 1 auto;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   font-size: 13px;
   color: var(--muted);
 }
@@ -1014,6 +1024,19 @@
   line-height: 1.45;
   letter-spacing: -0.005em;
   --step-head: clamp(2rem, 1.3rem + 3.2vw, 4rem);
+}
+
+/* Native cursors keep the hotspot in sync and leave the devtool independent. */
+@media (hover: hover) and (pointer: fine) and (forced-colors: none) {
+  .site > :is(header, main, footer) {
+    cursor: url('./cursor.svg') 3 3, auto;
+  }
+
+  .site > :is(header, main, footer) :is(a[href], button:enabled, label, input[type="radio"]) {
+    cursor: url('./cursor-link.svg') 13 4, pointer;
+  }
+
+  .site .typeline-input { cursor: text; }
 }
 
 .site ::selection {

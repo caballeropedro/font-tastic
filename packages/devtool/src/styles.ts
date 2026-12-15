@@ -392,6 +392,30 @@ export const DEVTOOL_CSS = `
 /* ------------------------------------------------------------------ */
 /* Fonts tab                                                           */
 /* ------------------------------------------------------------------ */
+.ft-picked-editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 32%);
+  align-items: center;
+  gap: 12px;
+  padding: 7px 10px;
+  background: var(--ft-surface);
+  border-radius: var(--ft-radius);
+}
+.ft-picked-editor select {
+  display: block;
+  width: 100%;
+  padding: 2px 0;
+  font-size: 13px;
+  cursor: pointer;
+  background: var(--ft-surface);
+  color: var(--ft-text);
+  text-overflow: ellipsis;
+}
+.ft-picked-editor .ft-channel-font {
+  text-align: right;
+  color: var(--ft-muted);
+  font-size: 12px;
+}
 .ft-channels {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

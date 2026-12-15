@@ -12,7 +12,9 @@ import {
   classTargetId,
   cssEscape,
   describeElement,
+  elementTargetId,
   getElementSelector,
+  getTypographyTarget,
   normalizeClassName,
   withinSelector
 } from './targeting';
@@ -236,10 +238,18 @@ export class FontOverrideManager {
           Array.isArray(v) && v.every((e) => e && typeof e.selector === 'string' && typeof e.label === 'string');
         this.scope = {
           mode: parsedScope.mode === 'only' ? 'only' : 'all',
-          included: isList(parsedScope.included) ? parsedScope.included! : [],
+          // Older picks may point to a transparent control over the label.
+          included: isList(parsedScope.included) ? parsedScope.included!.map((entry) => {
+            const el = safeQuery(entry.selector);
+            if (!el) return entry;
+            const target = getTypographyTarget(el);
+            return target === el ? entry : { selector: getElementSelector(target), label: describeElement(target) };
+          }) : [],
           excluded: isList(parsedScope.excluded) ? parsedScope.excluded! : []
         };
       }
+
+      this.syncElementChannels();
 
       // Class targets must exist before applied states load, so their fonts restore too
       const classesRaw = window.localStorage.getItem(STORAGE_KEY_CLASS_TARGETS);
@@ -415,6 +425,7 @@ export class FontOverrideManager {
       id: `ft-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
       timestamp: Date.now(),
       label: customLabel || (labelParts.length > 0 ? labelParts.join(' · ') : 'Project Defaults'),
+      scope: this.getScope(),
       channels: snapshot
     };
 
@@ -465,6 +476,10 @@ export class FontOverrideManager {
     if (!entry) return;
     this.checkpoint();
 
+    if (entry.scope) {
+      this.scope = entry.scope;
+      this.syncElementChannels();
+    }
     const fontPromises: Promise<unknown>[] = [];
     for (const [id, st] of Object.entries(entry.channels)) {
       if (this.channels.has(id)) {
@@ -575,6 +590,26 @@ export class FontOverrideManager {
   // Element scope: choose which parts of the page the overrides touch
   // ---------------------------------------------------------------------------
 
+  private syncElementChannels(): void {
+    const targets = this.scope.mode === 'only' ? this.scope.included : [];
+    const ids = new Set(targets.map(({ selector }) => elementTargetId(selector)));
+    for (const [id, config] of this.channels) {
+      if (config.elementTarget && !ids.has(id)) {
+        this.channels.delete(id);
+        this.states.delete(id);
+        this.appliedStates.delete(id);
+      }
+    }
+    for (const { selector, label } of targets) {
+      const id = elementTargetId(selector);
+      if (this.channels.has(id)) continue;
+      this.initChannels([{
+        id, label, defaultSelector: selector, description: selector,
+        color: '#10b981', elementTarget: true
+      }]);
+    }
+  }
+
   public getScope(): ScopeState {
     return {
       mode: this.scope.mode,
@@ -667,6 +702,7 @@ export class FontOverrideManager {
   }
 
   private commitScope(): void {
+    this.syncElementChannels();
     this.saveToStorage();
     this.render();
     this.notifyListeners();
@@ -879,7 +915,7 @@ export class FontOverrideManager {
     const excludedSelectors = excluded.map((e) => e.selector);
     const notIgnored = excludedSelectors.length > 0 ? `:not(${withinSelector(excludedSelectors)})` : '';
     const insideSelected = includedSelectors.length > 0 ? withinSelector(includedSelectors) : '';
-    const builtIns = Array.from(this.channels.values()).filter((c) => !c.className);
+    const builtIns = Array.from(this.channels.values()).filter((c) => !c.className && !c.elementTarget);
     // Body selectors include spans and links. Keep nested text with its
     // heading or code block, just as the channel outlines indicate.
     const specialized = builtIns
@@ -891,6 +927,7 @@ export class FontOverrideManager {
 
     const groupRules: string[] = [];
     const classRules: string[] = [];
+    const elementRules: string[] = [];
 
     for (const [channelId, state] of this.states.entries()) {
       if (!hasChannelCustomization(state)) continue;
@@ -925,6 +962,13 @@ export class FontOverrideManager {
         return `${selector} { ${ruleBody} }`;
       };
       const rawSelector = config.customSelector || config.defaultSelector;
+
+      if (config.elementTarget) {
+        // Keep a direct pick more specific than a group scoped to the same selection.
+        const target = withinSelector([rawSelector]);
+        elementRules.push(rule(`${insideSelected}${target}${DEVTOOL_GUARD}${notIgnored}`));
+        continue;
+      }
 
       // Class targets: the class and everything inside it; ignored areas still win
       if (config.className) {
@@ -1005,7 +1049,7 @@ export class FontOverrideManager {
       if (declarations.length > 0) restoreRules.push(`${selector} { ${declarations.join(' ')} }`);
     }
 
-    return [...varRules, ...groupRules, ...classRules, ...restoreRules].map((r) => `${r}\n`).join('');
+    return [...varRules, ...groupRules, ...classRules, ...elementRules, ...restoreRules].map((r) => `${r}\n`).join('');
   }
 
   private rebuildHighlightStyleElement(): void {

@@ -54,6 +54,16 @@ export function getElementSelector(el: Element): string {
   return parts.join(' > ');
 }
 
+/** Radio buttons and checkboxes have no text of their own. The control can
+ * cover its entire label, so a click on the visible text can hit the input. */
+export function getTypographyTarget(el: Element): Element {
+  if (el.matches('input[type="radio"], input[type="checkbox"]')) {
+    const label = el.closest('label');
+    if (label?.textContent?.trim()) return label;
+  }
+  return el;
+}
+
 /** A short human label for a picked element, e.g. `h2 "Simple pricing"`. */
 export function describeElement(el: Element): string {
   const tag = el.tagName.toLowerCase();
@@ -94,4 +104,9 @@ export function classTargetId(className: string): string {
 /** `:is(a, a *, b, b *)`: matches the given elements and everything inside them. */
 export function withinSelector(selectors: string[]): string {
   return `:is(${selectors.flatMap((s) => [s, `${s} *`]).join(', ')})`;
+}
+
+/** Use the same identity across reloads and changes to the order of picks. */
+export function elementTargetId(selector: string): string {
+  return `element:${selector}`;
 }

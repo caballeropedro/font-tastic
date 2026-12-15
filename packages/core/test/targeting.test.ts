@@ -4,6 +4,7 @@ import {
   cssEscape,
   describeElement,
   getElementSelector,
+  getTypographyTarget,
   normalizeClassName,
   withinSelector
 } from '../src/targeting';
@@ -89,5 +90,17 @@ describe('class name helpers', () => {
 
   it('withinSelector matches elements and their descendants', () => {
     expect(withinSelector(['#a', '.b'])).toBe(':is(#a, #a *, .b, .b *)');
+  });
+});
+
+describe('getTypographyTarget', () => {
+  it.each(['radio', 'checkbox'])('selects the visible label over a %s control', (type) => {
+    document.body.innerHTML = `<label><input type="${type}"><span>Font name</span></label>`;
+    expect(getTypographyTarget(document.querySelector('input')!)).toBe(document.querySelector('label'));
+  });
+
+  it('keeps editable text inputs and controls without label text as individual targets', () => {
+    document.body.innerHTML = '<label>Name<input type="text"></label><label><input type="radio"></label>';
+    document.querySelectorAll('input').forEach(input => expect(getTypographyTarget(input)).toBe(input));
   });
 });
