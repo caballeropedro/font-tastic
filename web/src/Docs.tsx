@@ -144,7 +144,9 @@ export function Docs({ heading, body }: { heading: FontOption; body: FontOption 
             </div>
           </div>
           <pre className="ui-code ui-code--tall">
-            <code>{DOC_SNIPPETS[tab]}</code>
+            <code>{DOC_SNIPPETS[tab].split('\n').map((line, index) => (
+              <span className="source-line" key={index}>{line}{'\n'}</span>
+            ))}</code>
           </pre>
           <button type="button" className="ui-copy" onClick={() => copy('snippet', DOC_SNIPPETS[tab])}>
             {copied === 'snippet' ? <Check size={14} /> : <Copy size={14} />}

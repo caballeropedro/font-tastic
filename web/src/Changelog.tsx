@@ -63,7 +63,7 @@ export function Changelog() {
           <ul className="log-bands">
             {release.changes.map((change) => (
               <li key={change.title}>
-                <span className="log-kind">{KIND_LABEL[change.kind]}</span>
+                <span className="log-kind" data-kind={change.kind}>{KIND_LABEL[change.kind]}</span>
                 <div>
                   <strong>{change.title}</strong>
                   <p>{change.description}</p>

@@ -15,7 +15,7 @@ import {
   readAppliedFonts,
   saveAppliedFonts
 } from './fonts';
-import { GITHUB_URL, NPM_URL } from './links';
+import { ProjectLinks } from './ProjectLinks';
 
 const triggerDevtool = () => {
   window.dispatchEvent(
@@ -105,12 +105,7 @@ export function App() {
         <nav className="bar-links" aria-label="Main">
           <a href="#docs">Docs</a>
           <a href="#changelog">What's new</a>
-          <a href={NPM_URL} target="_blank" rel="noopener noreferrer">
-            npm
-          </a>
-          <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="bar-keep">
-            GitHub
-          </a>
+          <ProjectLinks />
           <a href="#docs" className="btn btn--accent">
             Get started
           </a>

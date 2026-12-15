@@ -1,4 +1,5 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState, CSSProperties } from 'react';
+import { ArrowUpLeft, Check, RotateCcw } from 'lucide-react';
 import { FontOption } from './fonts';
 
 const EXAMPLES = [
@@ -10,12 +11,43 @@ const EXAMPLES = [
 
 const WEIGHTS = [400, 500, 600, 700];
 
+const DEFAULTS = { weight: 500, spacing: -0.05, scale: 1 };
+
+function Slider({ label, value, min, max, step, display, onChange }: {
+  label: string;
+  value: number;
+  min: number;
+  max: number;
+  step: number;
+  display: string;
+  onChange: (value: number) => void;
+}) {
+  const id = useId();
+  return (
+    <div className="ui-row">
+      <label htmlFor={id}>{label}</label>
+      <input
+        id={id}
+        type="range"
+        min={min}
+        max={max}
+        step={step}
+        value={value}
+        aria-valuetext={display}
+        style={{ '--fill': `${100 * (value - min) / (max - min)}%` } as CSSProperties}
+        onChange={(e) => onChange(e.target.valueAsNumber)}
+      />
+      <output htmlFor={id}>{display}</output>
+    </div>
+  );
+}
+
 export function TypeLine({ heading }: { heading: FontOption }) {
   const inputId = useId();
   const [text, setText] = useState(EXAMPLES[0]);
-  const [weight, setWeight] = useState(500);
-  const [spacing, setSpacing] = useState(-0.05);
-  const [scale, setScale] = useState(1);
+  const [weight, setWeight] = useState(DEFAULTS.weight);
+  const [spacing, setSpacing] = useState(DEFAULTS.spacing);
+  const [scale, setScale] = useState(DEFAULTS.scale);
 
   const sectionRef = useRef<HTMLElement>(null);
   const fieldRef = useRef<HTMLDivElement>(null);
@@ -59,7 +91,7 @@ export function TypeLine({ heading }: { heading: FontOption }) {
         {text}
       </span>
       <h2 data-reveal>
-        <label htmlFor={inputId}>Now try it on your own words.</label>
+        <label htmlFor={inputId}>Type your own headline</label>
       </h2>
 
       <div ref={fieldRef} className="typeline-field" data-ui data-reveal>
@@ -67,6 +99,7 @@ export function TypeLine({ heading }: { heading: FontOption }) {
           id={inputId}
           className="typeline-input"
           type="text"
+          placeholder="Your headline"
           value={text}
           onChange={(e) => setText(e.target.value)}
           spellCheck={false}
@@ -75,68 +108,77 @@ export function TypeLine({ heading }: { heading: FontOption }) {
         />
       </div>
 
-      <div className="typeline-answer ui-frame" data-ui data-reveal>
-        <div className="ui-frame-head">
-          <span className="ui-dot" style={{ background: '#3b82f6' }} />
-          <span className="ui-frame-title">Headings</span>
-          <span className="ui-frame-target">{heading.family}</span>
-        </div>
-
-        <div className="ui-row">
-          <span className="ui-row-label" id={`${inputId}-weight`}>
-            Weight
-          </span>
-          <div className="ui-seg" role="radiogroup" aria-labelledby={`${inputId}-weight`}>
-            {WEIGHTS.map((w) => (
+      <div className="typeline-examples" data-reveal>
+        <h3 id={`${inputId}-examples`}>Choose a headline to preview</h3>
+        <ul aria-labelledby={`${inputId}-examples`}>
+          {EXAMPLES.map((example) => (
+            <li key={example}>
               <button
-                key={w}
                 type="button"
-                role="radio"
-                aria-checked={weight === w}
-                onClick={() => setWeight(w)}
+                aria-controls={inputId}
+                aria-pressed={text === example}
+                onClick={() => setText(example)}
               >
-                {w}
+                {example}
+                {text === example ? <Check size={18} aria-hidden /> : <ArrowUpLeft size={18} aria-hidden />}
               </button>
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="typeline-answer ui-frame" data-ui data-reveal>
+        <div className="type-toolbar">
+          <strong>{heading.family}</strong>
+          <button
+            type="button"
+            aria-label="Reset typography controls"
+            disabled={weight === DEFAULTS.weight && spacing === DEFAULTS.spacing && scale === DEFAULTS.scale}
+            onClick={() => {
+              setWeight(DEFAULTS.weight);
+              setSpacing(DEFAULTS.spacing);
+              setScale(DEFAULTS.scale);
+            }}
+          >
+            <RotateCcw size={14} aria-hidden="true" />
+            Reset
+          </button>
+        </div>
+        <div className="ui-row">
+          <span id={`${inputId}-weight`}>Weight</span>
+          <div className="type-weights" role="radiogroup" aria-labelledby={`${inputId}-weight`}>
+            {WEIGHTS.map((w) => (
+              <label key={w}>
+                <input
+                  type="radio"
+                  name={`${inputId}-weight`}
+                  checked={weight === w}
+                  onChange={() => setWeight(w)}
+                />
+                <span style={{ fontWeight: w }}>{w}</span>
+              </label>
             ))}
           </div>
         </div>
-
-        <label className="ui-row">
-          <span className="ui-row-label">Letter spacing</span>
-          <input
-            type="range"
-            min={-0.1}
-            max={0.1}
-            step={0.005}
-            value={spacing}
-            onChange={(e) => setSpacing(Number(e.target.value))}
-          />
-          <output className="ui-row-value">{spacing.toFixed(3)}em</output>
-        </label>
-
-        <label className="ui-row">
-          <span className="ui-row-label">Size scale</span>
-          <input
-            type="range"
-            min={0.6}
-            max={1.2}
-            step={0.01}
-            value={scale}
-            onChange={(e) => setScale(Number(e.target.value))}
-          />
-          <output className="ui-row-value">{scale.toFixed(2)}×</output>
-        </label>
+        <Slider
+          label="Letter spacing"
+          min={-0.1}
+          max={0.1}
+          step={0.005}
+          value={spacing}
+          display={`${Number(spacing.toFixed(3))} em`}
+          onChange={setSpacing}
+        />
+        <Slider
+          label="Size scale"
+          min={0.6}
+          max={1.2}
+          step={0.01}
+          value={scale}
+          display={`${Math.round(scale * 100)}%`}
+          onChange={setScale}
+        />
       </div>
-
-      <ul className="typeline-examples" data-reveal aria-label="Example headlines">
-        {EXAMPLES.map((example) => (
-          <li key={example}>
-            <button type="button" aria-pressed={text === example} onClick={() => setText(example)}>
-              {example}
-            </button>
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

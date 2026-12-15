@@ -186,7 +186,11 @@ export function Hero({
       className={`hero ${pinned ? 'hero--pinned' : 'hero--tabs'}`}
       aria-label="Font-Tastic live demo"
     >
-      <div ref={stageRef} className="hero-stage">
+      <div
+        ref={stageRef}
+        className="hero-stage"
+        style={{ '--light-shift': `${(active - LAST / 2) * 3}%` } as CSSProperties}
+      >
         <h1 className="hero-title">
           <span ref={halfARef} className="hero-half hero-half--a">
             <span>Stop guessing.</span>
