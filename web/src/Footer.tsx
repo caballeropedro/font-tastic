@@ -1,7 +1,13 @@
 import { RELEASES } from './changelog';
-import { AUTHOR_URL, EMAIL, GITHUB_URL, NPM_URL } from './links';
+import { AUTHOR_URL, EMAIL } from './links';
+import { ProjectLinks } from './ProjectLinks';
 
-export function Footer({ onOpenDevtool }: { onOpenDevtool: () => void }) {
+interface FooterProps {
+  onOpenDevtool: () => void;
+  onOpenReleases: () => void;
+}
+
+export function Footer({ onOpenDevtool, onOpenReleases }: FooterProps) {
   const latest = RELEASES[0];
   const released = new Date(`${latest.date}T00:00:00`).toLocaleDateString('en-US', {
     year: 'numeric',
@@ -24,13 +30,8 @@ export function Footer({ onOpenDevtool }: { onOpenDevtool: () => void }) {
 
       <nav className="tile tile--nav" aria-label="Footer" data-reveal>
         <a href="#docs">Docs</a>
-        <a href="#changelog">What's new</a>
-        <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-          GitHub
-        </a>
-        <a href={NPM_URL} target="_blank" rel="noopener noreferrer">
-          npm
-        </a>
+        <a href="#changelog" onClick={onOpenReleases}>What's new</a>
+        <ProjectLinks />
       </nav>
 
       <div className="tile tile--version" data-reveal>

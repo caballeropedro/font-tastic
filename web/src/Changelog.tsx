@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { RELEASES, ChangeKind } from './changelog';
 import { GITHUB_URL } from './links';
 
@@ -16,7 +17,12 @@ const formatDate = (iso: string) =>
     day: 'numeric'
   });
 
-export function Changelog() {
+interface ChangelogProps {
+  expanded: boolean;
+  onToggle: () => void;
+}
+
+export function Changelog({ expanded, onToggle }: ChangelogProps) {
   const [version, setVersion] = useState(RELEASES[0].version);
   const release = RELEASES.find((r) => r.version === version) ?? RELEASES[0];
 
@@ -28,12 +34,24 @@ export function Changelog() {
           <br />
           release by release.
         </h2>
-        <a className="btn btn--plain" href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
-          View on GitHub
-        </a>
+        <div className="log-actions">
+          <button
+            type="button"
+            className="btn btn--accent"
+            aria-expanded={expanded}
+            aria-controls="release-history"
+            onClick={onToggle}
+          >
+            {expanded ? 'Hide releases' : 'Show releases'}
+            <ChevronDown size={16} aria-hidden="true" />
+          </button>
+          <a className="btn btn--plain" href={GITHUB_URL} target="_blank" rel="noopener noreferrer">
+            View on GitHub
+          </a>
+        </div>
       </div>
 
-      <div className="log-body" data-reveal>
+      <div className="log-body" id="release-history" hidden={!expanded}>
         <div className="log-tabs" role="tablist" aria-label="Releases" aria-orientation="vertical">
           {RELEASES.map((r) => (
             <button
@@ -63,7 +81,7 @@ export function Changelog() {
           <ul className="log-bands">
             {release.changes.map((change) => (
               <li key={change.title}>
-                <span className="log-kind">{KIND_LABEL[change.kind]}</span>
+                <span className="log-kind" data-kind={change.kind}>{KIND_LABEL[change.kind]}</span>
                 <div>
                   <strong>{change.title}</strong>
                   <p>{change.description}</p>

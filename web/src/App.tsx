@@ -15,7 +15,7 @@ import {
   readAppliedFonts,
   saveAppliedFonts
 } from './fonts';
-import { GITHUB_URL, NPM_URL } from './links';
+import { ProjectLinks } from './ProjectLinks';
 
 const triggerDevtool = () => {
   window.dispatchEvent(
@@ -29,6 +29,17 @@ const triggerDevtool = () => {
 };
 
 export function App() {
+  const [releasesOpen, setReleasesOpen] = useState(() => window.location.hash === '#changelog');
+  const openReleases = () => setReleasesOpen(true);
+
+  useEffect(() => {
+    const onHashChange = () => {
+      if (window.location.hash === '#changelog') setReleasesOpen(true);
+    };
+    window.addEventListener('hashchange', onHashChange);
+    return () => window.removeEventListener('hashchange', onHashChange);
+  }, []);
+
   // Like the devtool: picks are a live preview until they are applied, and applied fonts are remembered.
   const [applied, setApplied] = useState(readAppliedFonts);
   const [headingFamily, setHeadingFamily] = useState(applied.heading);
@@ -99,18 +110,13 @@ export function App() {
     <div id="top" className="site">
       <header className="bar">
         <a href="#top" className="bar-mark">
-          <img src="/logo.svg" alt="" width={32} height={32} />
+          <img src="/logo-header.svg" alt="" width={32} height={32} />
           <span>Font-Tastic</span>
         </a>
         <nav className="bar-links" aria-label="Main">
           <a href="#docs">Docs</a>
-          <a href="#changelog">What's new</a>
-          <a href={NPM_URL} target="_blank" rel="noopener noreferrer">
-            npm
-          </a>
-          <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer" className="bar-keep">
-            GitHub
-          </a>
+          <a href="#changelog" onClick={openReleases}>What's new</a>
+          <ProjectLinks />
           <a href="#docs" className="btn btn--accent">
             Get started
           </a>
@@ -131,10 +137,10 @@ export function App() {
         />
         <TypeLine heading={heading} />
         <Docs heading={heading} body={body} />
-        <Changelog />
+        <Changelog expanded={releasesOpen} onToggle={() => setReleasesOpen(open => !open)} />
       </main>
 
-      <Footer onOpenDevtool={triggerDevtool} />
+      <Footer onOpenDevtool={triggerDevtool} onOpenReleases={openReleases} />
 
       {/* The product itself, running on its own site. */}
       <FontTastic initialOpen={false} position="bottom-right" />

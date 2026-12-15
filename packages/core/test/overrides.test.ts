@@ -102,7 +102,7 @@ describe('FontOverrideManager element scope', () => {
     // Body text is reached through the selected element itself, not through <body>
     expect(css).not.toMatch(/(^|, )body/m);
     expect(css).toContain(':is(#features):not(.ft-root)');
-    expect(css).toContain(':not(:is(h1, h2, h3, code, pre))');
+    expect(css).toContain(':not(:where(h1, h1 *, h2, h2 *, h3, h3 *, code, code *, pre, pre *))');
     // Variables move from :root to the selected elements
     expect(css).toContain(':is(#features) { --font-heading: "Lora", sans-serif !important; --font-body: "Inter", sans-serif !important; }');
   });
@@ -259,5 +259,132 @@ describe('FontOverrideManager class targets', () => {
     manager.resetAll();
     expect(manager.getState(id)?.selectedFont).toBeNull();
     expect(runtimeCss()).toBe('');
+  });
+});
+
+describe('Typography editing', () => {
+  let manager: FontOverrideManager;
+
+  beforeEach(() => {
+    localStorage.clear();
+    setupPage();
+    manager = new FontOverrideManager(CHANNELS);
+    return () => manager.dispose();
+  });
+
+  it('scales each heading from its own size and releases the baseline at 100%', () => {
+    document.head.querySelector('style')!.textContent = 'body {font-size:16px} h1 {font-size:80px} h2 {font-size:32px}';
+    const base = (selector: string) =>
+      (el(selector) as HTMLElement).style.getPropertyValue('--ft-original-size');
+    for (const scale of [0.99, 1.01]) {
+      manager.updateTypographyParams('heading', { fontSizeScale: scale });
+      expect(base('h1')).toBe('80px');
+      expect(base('h2')).toBe('32px');
+      expect(base('p')).toBe('');
+      expect(runtimeCss()).toContain(`calc(var(--ft-original-size) * ${scale})`);
+    }
+    manager.updateTypographyParams('heading', { fontSizeScale: 1 });
+    expect(base('h1')).toBe('');
+    expect(runtimeCss()).not.toContain('font-size');
+  });
+
+  it.each(['all', 'only'])('keeps body styles out of nested heading and code text in %s mode', async (mode) => {
+    document.head.querySelector('style')!.textContent = 'h1 span {font-size:40px;letter-spacing:-3px}';
+    el('header').innerHTML = `
+      <h1 style="font-size:76px"><span><span id="title">Stop guessing.</span></span></h1>
+      <code><span id="token">const</span></code>
+      <p><span id="copy" style="font-size:18px">Body</span></p>`;
+    if (mode === 'only') {
+      manager.deselectAll();
+      manager.toggleElement(el('header'));
+    }
+    await manager.applyFont('heading', 'Space Grotesk', { fontSizeScale: 1.1, letterSpacing: '12px' });
+    await manager.applyFont('body', 'Nunito', { letterSpacing: '3px' });
+    for (const scale of [1.01, 0.99, 1]) {
+      manager.updateTypographyParams('body', { fontSizeScale: scale });
+      const base = (selector: string) => (el(selector) as HTMLElement).style.getPropertyValue('--ft-original-size');
+      expect(base('h1')).toBe('76px');
+      expect(base('#title')).toBe('40px');
+      expect(getComputedStyle(el('#title')).letterSpacing).toBe('12px');
+      expect(base('#token')).toBe('');
+      expect(base('#copy')).toBe(scale === 1 ? '' : '18px');
+      expect(getComputedStyle(el('#title')).fontFamily).not.toContain('Nunito');
+      expect(getComputedStyle(el('#copy')).fontFamily).toContain('Nunito');
+    }
+  });
+
+  it.each([['heading', 'h1'], ['mono', 'code']])('scales an individually picked child in %s', (channel, tag) => {
+    el('header').innerHTML = `<${tag}><span><span id="picked" style="font-size:40px">Text</span></span><span id="other">Other</span></${tag}>`;
+    manager.deselectAll();
+    manager.toggleElement(el('#picked'));
+    manager.updateTypographyParams(channel, { fontSizeScale: 1.25 });
+    const base = (selector: string) => (el(selector) as HTMLElement).style.getPropertyValue('--ft-original-size');
+    expect(base('#picked')).toBe('40px');
+    expect(base('#other')).toBe('');
+    expect(base(tag)).toBe('');
+    manager.undo();
+    expect(base('#picked')).toBe('');
+    manager.redo();
+    expect(base('#picked')).toBe('40px');
+  });
+
+  it('groups a continuous drag, skips duplicate edits and drops redo on a new edit', () => {
+    const drag = Symbol();
+    manager.updateTypographyParams('heading', { fontSizeScale: 1.01 }, drag);
+    manager.updateTypographyParams('heading', { fontSizeScale: 1.25 }, drag);
+    manager.undo();
+    expect(manager.hasPendingChanges()).toBe(false);
+    expect(manager.canUndo).toBe(false);
+    manager.redo();
+    expect(manager.getState('heading')?.fontSizeScale).toBe(1.25);
+    manager.updateTypographyParams('heading', { fontSizeScale: 1.25 });
+    manager.undo();
+    expect(manager.canUndo).toBe(false);
+    manager.updateTypographyParams('heading', { letterSpacing: '1px' });
+    expect(manager.canRedo).toBe(false);
+  });
+
+  it('edits a pairing in one step and restores discarded previews', async () => {
+    await manager.applyPairing('Lora', 'Inter');
+    manager.undo();
+    expect(manager.hasPendingChanges()).toBe(false);
+    manager.redo();
+    manager.cancelPendingChanges();
+    manager.undo();
+    expect(manager.getState('heading')?.selectedFont).toBe('Lora');
+    expect(manager.getState('body')?.selectedFont).toBe('Inter');
+    expect(manager.getAppliedStates().get('body')?.selectedFont).toBeNull();
+  });
+
+  it('keeps previews separate from persisted changes through Apply and Reset all', async () => {
+    await manager.applyFont('heading', 'Inter');
+    manager.applySelectedOptions();
+    manager.undo();
+    expect(manager.hasPendingChanges()).toBe(true);
+    expect(JSON.parse(localStorage.getItem('font-tastic:applied-states')!).heading.selectedFont).toBeNull();
+    manager.redo();
+    manager.resetAll();
+    manager.undo();
+    expect(manager.hasPendingChanges()).toBe(false);
+    expect(JSON.parse(localStorage.getItem('font-tastic:applied-states')!).heading.selectedFont).toBe('Inter');
+    expect(manager.getHistory()).toHaveLength(1);
+  });
+
+  it('restores removed class targets and scope without recording view toggles', async () => {
+    manager.setHighlightGroups(true);
+    manager.setOverridesEnabled(false);
+    expect(manager.canUndo).toBe(false);
+    const id = manager.addClassTarget('card-title');
+    await manager.applyFont(id, 'Lora');
+    manager.toggleElement(el('#features'));
+    manager.removeClassTarget(id);
+    manager.undo();
+    expect(manager.getState(id)?.selectedFont).toBe('Lora');
+    expect(manager.isElementTargeted(el('.card-title'))).toBe(false);
+    manager.undo();
+    expect(manager.isElementTargeted(el('.card-title'))).toBe(true);
+    manager.redo();
+    manager.redo();
+    expect(manager.getClassTargets()).toHaveLength(0);
   });
 });

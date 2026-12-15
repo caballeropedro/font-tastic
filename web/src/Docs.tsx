@@ -144,7 +144,9 @@ export function Docs({ heading, body }: { heading: FontOption; body: FontOption 
             </div>
           </div>
           <pre className="ui-code ui-code--tall">
-            <code>{DOC_SNIPPETS[tab]}</code>
+            <code>{DOC_SNIPPETS[tab].split('\n').map((line, index) => (
+              <span className="source-line" key={index}>{line}{'\n'}</span>
+            ))}</code>
           </pre>
           <button type="button" className="ui-copy" onClick={() => copy('snippet', DOC_SNIPPETS[tab])}>
             {copied === 'snippet' ? <Check size={14} /> : <Copy size={14} />}
@@ -170,32 +172,39 @@ export function Docs({ heading, body }: { heading: FontOption; body: FontOption 
             <span className="ui-frame-title">Detected on this page</span>
           </div>
           {detected ? (
-            <dl className="ui-facts">
-              <div>
-                <dt>Tailwind CSS</dt>
-                <dd>
-                  {detected.isTailwindDetected
-                    ? `Found${detected.tailwindVersion ? `, ${detected.tailwindVersion}` : ''}`
-                    : 'Not found'}
-                </dd>
-              </div>
-              {variables.map((v) => (
-                <div key={v.name}>
-                  <dt>
-                    <code>{v.name}</code>
-                  </dt>
-                  <dd>{firstFamily(v.value)}</dd>
+            <>
+              <dl className="font-comparison">
+                {(['heading', 'body'] as const).map((role) => (
+                  <div key={role}>
+                    <dt>{role === 'heading' ? 'Headings' : 'Body'}</dt>
+                    <dd>
+                      <span aria-hidden="true" style={{ fontFamily: detected.computedFonts[role] }}>
+                        Aag
+                      </span>
+                      {firstFamily(detected.computedFonts[role])}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <dl className="ui-facts">
+                <div>
+                  <dt>Tailwind CSS</dt>
+                  <dd>
+                    {detected.isTailwindDetected
+                      ? `Found${detected.tailwindVersion ? `, ${detected.tailwindVersion}` : ''}`
+                      : 'Not found'}
+                  </dd>
                 </div>
-              ))}
-              <div>
-                <dt>Headings render in</dt>
-                <dd>{firstFamily(detected.computedFonts.heading)}</dd>
-              </div>
-              <div>
-                <dt>Body renders in</dt>
-                <dd>{firstFamily(detected.computedFonts.body)}</dd>
-              </div>
-            </dl>
+                {variables.map((v) => (
+                  <div key={v.name}>
+                    <dt>
+                      <code>{v.name}</code>
+                    </dt>
+                    <dd>{firstFamily(v.value)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
           ) : (
             <p className="ui-facts-wait">Scanning this page.</p>
           )}
@@ -209,6 +218,26 @@ export function Docs({ heading, body }: { heading: FontOption; body: FontOption 
             The component takes two optional props. Fonts are changed per channel, and each channel
             maps to a CSS variable and a set of elements.
           </p>
+          <svg className="channel-map" viewBox="0 0 380 190" aria-hidden="true">
+            <image href="/logo-header.svg" x="0" y="65" width="60" height="60" />
+            <g fill="none" strokeWidth="1.5">
+              <path d="M66 95C124 95 103 32 163 32" stroke="#80adff" />
+              <path d="M66 95H163" stroke="#b89aff" />
+              <path d="M66 95C124 95 103 158 163 158" stroke="#5ee6bc" />
+            </g>
+            {[
+              ['Headings', 'Hh', 'heading', '#80adff'],
+              ['Body & UI', 'Aa', 'body', '#b89aff'],
+              ['Code', '{}', 'mono', '#5ee6bc']
+            ].map(([label, sample, font, color], i) => (
+              <g key={font} transform={`translate(163 ${32 + i * 63})`} fill={color}>
+                <circle r="4" />
+                <text x="52" y="11" fontSize="34" textAnchor="middle"
+                  style={{ fontFamily: `var(--font-${font})` }}>{sample}</text>
+                <text x="100" y="6" fontSize="18" fill="#c4ccdf">{label}</text>
+              </g>
+            ))}
+          </svg>
         </div>
         <div className="split-show split-tables" data-reveal>
           <table>

@@ -362,9 +362,17 @@ export const DEVTOOL_CSS = `
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+}
+.ft-edit-actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 2px;
+  padding-right: 6px;
+  border-right: 1px solid var(--ft-border);
 }
 .ft-status {
+  flex: 1;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -542,6 +550,11 @@ export const DEVTOOL_CSS = `
   color: var(--ft-faint);
   white-space: nowrap;
   transition: background-color 0.12s, color 0.12s;
+}
+.ft-export-format {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
 }
 .ft-chip:hover { color: var(--ft-text); background: var(--ft-hover); }
 .ft-chip[aria-pressed="true"] {
@@ -907,6 +920,15 @@ export const DEVTOOL_CSS = `
   border-radius: var(--ft-radius-control);
   padding: 7px 10px;
 }
+.ft-scope-warning {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 10px 12px 0;
+  color: var(--ft-pending);
+}
+.ft-scope-warning button { flex-shrink: 0; }
 .ft-error { font-size: 12px; color: var(--ft-negative); }
 
 /* Page overlay: selected / ignored elements and the pick-mode hover box */

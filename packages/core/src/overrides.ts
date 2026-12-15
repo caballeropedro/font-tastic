@@ -54,8 +54,8 @@ function isChannelStateEqual(a?: ChannelState, b?: ChannelState): boolean {
   const fontB = b?.selectedFont || null;
   const weightA = a?.selectedWeight || undefined;
   const weightB = b?.selectedWeight || undefined;
-  const spacingA = a?.letterSpacing || undefined;
-  const spacingB = b?.letterSpacing || undefined;
+  const spacingA = a?.letterSpacing || '0px';
+  const spacingB = b?.letterSpacing || '0px';
   const lineA = a?.lineHeight || undefined;
   const lineB = b?.lineHeight || undefined;
   const scaleA = a?.fontSizeScale ?? 1;
@@ -108,7 +108,57 @@ function hexToRgba(hex: string, alpha: number): string {
   return `rgba(59, 130, 246, ${alpha})`;
 }
 
+// Entries are immutable once installed, so each edit only needs shallow map copies.
+interface EditSnapshot {
+  channels: Map<string, ChannelConfig>;
+  states: Map<string, ChannelState>;
+  applied: Map<string, ChannelState>;
+  scope: ScopeState;
+}
+
 export class FontOverrideManager {
+  private past: EditSnapshot[] = [];
+  private future: EditSnapshot[] = [];
+  private editGroup?: symbol;
+
+  private snapshot(): EditSnapshot {
+    return {
+      channels: new Map(this.channels),
+      states: new Map(this.states),
+      applied: new Map(this.appliedStates),
+      scope: this.scope
+    };
+  }
+
+  private checkpoint(group?: symbol): void {
+    if (group && group === this.editGroup) return;
+    this.editGroup = group;
+    this.past.push(this.snapshot());
+    if (this.past.length > 100) this.past.shift();
+    this.future.length = 0;
+  }
+
+  public get canUndo(): boolean { return this.past.length > 0; }
+  public get canRedo(): boolean { return this.future.length > 0; }
+
+  public undo(): void { this.travel(this.past, this.future); }
+  public redo(): void { this.travel(this.future, this.past); }
+
+  private travel(from: EditSnapshot[], to: EditSnapshot[]): void {
+    const entry = from.pop();
+    if (!entry) return;
+    this.editGroup = undefined;
+    to.push(this.snapshot());
+    this.channels = entry.channels;
+    this.states = entry.states;
+    this.appliedStates = entry.applied;
+    this.scope = entry.scope;
+    this.overridesEnabled = true;
+    this.saveToStorage();
+    this.render();
+    this.notifyListeners();
+  }
+
   private channels: Map<string, ChannelConfig> = new Map();
   private states: Map<string, ChannelState> = new Map();
   private appliedStates: Map<string, ChannelState> = new Map();
@@ -272,8 +322,8 @@ export class FontOverrideManager {
     const config = this.channels.get(channelId);
     if (!config) return;
 
-    // 1. Ensure font is dynamically loaded
-    await loadGoogleFont(fontFamily);
+    // Update in input order even when fonts finish loading out of order.
+    const loading = loadGoogleFont(fontFamily);
 
     // 2. Update live preview state
     const currentState = this.states.get(channelId) || { channelId, selectedFont: null };
@@ -285,6 +335,7 @@ export class FontOverrideManager {
       lineHeight: options?.lineHeight ?? currentState.lineHeight,
       fontSizeScale: options?.fontSizeScale ?? currentState.fontSizeScale
     };
+    if (!isChannelStateEqual(currentState, newState)) this.checkpoint();
     this.states.set(channelId, newState);
 
     // Ensure master toggle is enabled when actively previewing a font
@@ -295,19 +346,39 @@ export class FontOverrideManager {
     // 3. Sync CSS variables and runtime style overrides element
     this.render();
     this.notifyListeners();
+    await loading;
+  }
+
+  public async applyPairing(heading: string, body: string): Promise<void> {
+    const fonts = { heading, body };
+    const updates = Object.entries(fonts).filter(([id, font]) =>
+      this.states.has(id) && this.states.get(id)?.selectedFont !== font
+    );
+    if (updates.length) this.checkpoint();
+    for (const [id, selectedFont] of updates) {
+      this.states.set(id, { ...this.states.get(id)!, selectedFont });
+    }
+    this.overridesEnabled = true;
+    this.render();
+    this.notifyListeners();
+    await Promise.all(updates.map(([, font]) => loadGoogleFont(font)));
   }
 
   public updateTypographyParams(
     channelId: string,
-    params: Partial<Omit<ChannelState, 'channelId' | 'selectedFont'>>
+    params: Partial<Omit<ChannelState, 'channelId' | 'selectedFont'>>,
+    group?: symbol
   ): void {
     const currentState = this.states.get(channelId);
     if (!currentState) return;
 
-    this.states.set(channelId, {
-      ...currentState,
-      ...params
-    });
+    const next = { ...currentState, ...params };
+    if (isChannelStateEqual(currentState, next)) {
+      if (this.overridesEnabled) return;
+    } else {
+      this.checkpoint(group);
+    }
+    this.states.set(channelId, next);
 
     if (!this.overridesEnabled) {
       this.overridesEnabled = true;
@@ -322,6 +393,7 @@ export class FontOverrideManager {
    * saves to localStorage, and records an entry in history.
    */
   public applySelectedOptions(customLabel?: string): TypographyHistoryEntry | null {
+    if (this.hasPendingChanges()) this.checkpoint();
     const snapshot: Record<string, ChannelState> = {};
     const labelParts: string[] = [];
 
@@ -357,6 +429,7 @@ export class FontOverrideManager {
    * Discards unapplied preview changes and reverts to the last applied state.
    */
   public cancelPendingChanges(): void {
+    if (this.hasPendingChanges()) this.checkpoint();
     for (const [id, applied] of this.appliedStates.entries()) {
       this.states.set(id, { ...applied });
     }
@@ -390,6 +463,7 @@ export class FontOverrideManager {
   public async restoreHistoryEntry(entryId: string): Promise<void> {
     const entry = this.history.find((h) => h.id === entryId);
     if (!entry) return;
+    this.checkpoint();
 
     const fontPromises: Promise<unknown>[] = [];
     for (const [id, st] of Object.entries(entry.channels)) {
@@ -402,11 +476,11 @@ export class FontOverrideManager {
       }
     }
 
-    await Promise.all(fontPromises);
     this.overridesEnabled = true;
     this.saveToStorage();
     this.render();
     this.notifyListeners();
+    await Promise.all(fontPromises);
   }
 
   public clearHistory(): void {
@@ -441,6 +515,8 @@ export class FontOverrideManager {
     const config = this.channels.get(channelId);
     if (!config) return;
 
+    if (!hasChannelCustomization(this.states.get(channelId))) return;
+    this.checkpoint();
     this.states.set(channelId, {
       channelId,
       selectedFont: null
@@ -451,6 +527,7 @@ export class FontOverrideManager {
   }
 
   public resetAll(): void {
+    if ([...this.states.values(), ...this.appliedStates.values()].some(hasChannelCustomization)) this.checkpoint();
     for (const channelId of this.channels.keys()) {
       const cleanState: ChannelState = {
         channelId,
@@ -509,6 +586,7 @@ export class FontOverrideManager {
   /** Switches between changing the whole page and only the selected elements. */
   public setScopeMode(mode: ScopeMode): void {
     if (this.scope.mode === mode) return;
+    this.checkpoint();
     // Selections only mean something in 'only' mode, so drop them when going back to the whole page
     this.scope = { mode, included: mode === 'all' ? [] : this.scope.included, excluded: this.scope.excluded };
     this.commitScope();
@@ -516,12 +594,16 @@ export class FontOverrideManager {
 
   /** Overrides apply everywhere again: whole-page mode, nothing ignored. */
   public selectAll(): void {
+    if (this.scope.mode === 'all' && !this.scope.excluded.length) return;
+    this.checkpoint();
     this.scope = emptyScope('all');
     this.commitScope();
   }
 
   /** Overrides apply nowhere until elements are selected. */
   public deselectAll(): void {
+    if (this.scope.mode === 'only' && !this.scope.included.length && !this.scope.excluded.length) return;
+    this.checkpoint();
     this.scope = emptyScope('only');
     this.commitScope();
   }
@@ -547,6 +629,7 @@ export class FontOverrideManager {
     const selector = getElementSelector(el);
 
     if (action === 'blocked') return action;
+    this.checkpoint();
     if (action === 'remove') {
       this.scope = {
         ...this.scope,
@@ -567,6 +650,7 @@ export class FontOverrideManager {
 
   /** Removes one entry from the selected or ignored list by its selector. */
   public removeScopedElement(selector: string): void {
+    this.checkpoint();
     this.scope = {
       ...this.scope,
       included: this.scope.included.filter((e) => e.selector !== selector),
@@ -609,6 +693,7 @@ export class FontOverrideManager {
     if (!className) {
       throw new Error('Enter one class name, like .card-title');
     }
+    if (!this.channels.has(classTargetId(className))) this.checkpoint();
     const id = this.registerClassChannel(className);
     this.saveToStorage();
     this.notifyListeners();
@@ -617,6 +702,7 @@ export class FontOverrideManager {
 
   public removeClassTarget(id: string): void {
     if (!this.channels.get(id)?.className) return;
+    this.checkpoint();
     this.channels.delete(id);
     this.states.delete(id);
     this.appliedStates.delete(id);
@@ -636,21 +722,89 @@ export class FontOverrideManager {
   // Rendering
   // ---------------------------------------------------------------------------
 
-  /** Rebuilds everything the overrides put on the page: CSS variables and the runtime style rules. */
-  private render(): void {
+  private measuredSelector = '';
+  private sizeTargets = new Set<HTMLElement | SVGElement>();
+  private sizeObserver?: MutationObserver;
+  private sizeFrame?: number;
+
+  private refreshSizes = () => {
+    if (this.sizeFrame !== undefined) return;
+    this.sizeFrame = window.requestAnimationFrame(() => {
+      this.sizeFrame = undefined;
+      this.render(true);
+    });
+  };
+
+  private stopSizeTracking(): void {
+    this.measuredSelector = '';
+    this.sizeObserver?.disconnect();
+    window.removeEventListener('resize', this.refreshSizes);
+    if (this.sizeFrame !== undefined) window.cancelAnimationFrame(this.sizeFrame);
+    this.sizeFrame = undefined;
+    for (const el of this.sizeTargets) el.style.removeProperty('--ft-original-size');
+    this.sizeTargets.clear();
+  }
+
+  public dispose(): void {
+    this.listeners.clear();
+    if (typeof document === 'undefined') return;
+    this.stopSizeTracking();
+    document.getElementById(STYLE_ELEMENT_ID)?.remove();
+    document.getElementById(HIGHLIGHT_STYLE_ELEMENT_ID)?.remove();
+    this.restoreRootVariables();
+  }
+
+  // An em in font-size refers to the parent. Read each element's own unscaled
+  // size before writing anything, including when parent and child both match.
+  private measureSizes(selector: string): void {
+    this.measuredSelector = selector;
+    const sizes = new Map<HTMLElement | SVGElement, string>();
+    for (const el of document.querySelectorAll<HTMLElement | SVGElement>(selector)) {
+      const size = window.getComputedStyle(el).fontSize;
+      if (size && el.style) sizes.set(el, size);
+    }
+    for (const [el, size] of sizes) {
+      el.style.setProperty('--ft-original-size', size);
+      this.sizeTargets.add(el);
+    }
+
+    window.addEventListener('resize', this.refreshSizes);
+    this.sizeObserver ??= new MutationObserver((changes) => {
+      if (changes.some(({ target }) => target instanceof Element && !target.closest('.ft-root, [data-ft-dynamic]'))) {
+        this.refreshSizes();
+      }
+    });
+    if (document.body) this.sizeObserver.observe(document.body, {
+      subtree: true, childList: true, attributeFilter: ['class', 'style']
+    });
+  }
+
+  private render(refresh = false): void {
     if (typeof document === 'undefined') return;
 
     const styleEl = this.ensureStyleElement();
     const needsCapture = this.scope.excluded.some((e) => !this.originalLooks.has(e.selector));
     if (needsCapture) {
-      // Read ignored elements' original look with every override removed
       styleEl.textContent = '';
       this.restoreRootVariables();
       this.captureOriginalLooks();
     }
 
+    const selectors: string[] = [];
+    const css = this.overridesEnabled ? this.composeCss(selectors) : '';
+    const selector = selectors.join(', ');
+    // Scrubbing the same targets only changes the multiplier. Remeasure when
+    // the targets change, the host DOM updates, or a breakpoint is crossed.
+    if (refresh || selector !== this.measuredSelector) {
+      this.stopSizeTracking();
+      if (selector) {
+        styleEl.textContent = '';
+        this.restoreRootVariables();
+        this.measureSizes(selector);
+      }
+    }
     this.syncCssVariables();
-    styleEl.textContent = this.overridesEnabled ? this.buildOverrideCss() : '';
+    styleEl.textContent = css;
   }
 
   private ensureStyleElement(): HTMLStyleElement {
@@ -716,12 +870,23 @@ export class FontOverrideManager {
 
   /** The CSS text for the runtime overrides, honoring the element scope and class targets. */
   public buildOverrideCss(): string {
+    return this.composeCss([]);
+  }
+
+  private composeCss(sizeSelectors: string[]): string {
     const { mode, included, excluded } = this.scope;
     const includedSelectors = included.map((e) => e.selector);
     const excludedSelectors = excluded.map((e) => e.selector);
     const notIgnored = excludedSelectors.length > 0 ? `:not(${withinSelector(excludedSelectors)})` : '';
     const insideSelected = includedSelectors.length > 0 ? withinSelector(includedSelectors) : '';
     const builtIns = Array.from(this.channels.values()).filter((c) => !c.className);
+    // Body selectors include spans and links. Keep nested text with its
+    // heading or code block, just as the channel outlines indicate.
+    const specialized = builtIns
+      .filter((c) => c.id === 'heading' || c.id === 'mono')
+      .flatMap((c) => splitSelectorList(c.customSelector || c.defaultSelector))
+      .flatMap((s) => [s, `${s} *`]);
+    const bodyGuard = specialized.length ? `:not(:where(${specialized.join(', ')}))` : '';
     const used = { font: false, weight: false, spacing: false, line: false, size: false };
 
     const groupRules: string[] = [];
@@ -750,11 +915,15 @@ export class FontOverrideManager {
         used.line = true;
       }
       if (state.fontSizeScale && state.fontSizeScale !== 1) {
-        ruleBody += ` font-size: calc(1em * ${state.fontSizeScale}) !important;`;
+        ruleBody += ` font-size: calc(var(--ft-original-size) * ${state.fontSizeScale}) !important;`;
         used.size = true;
       }
       if (!ruleBody.trim()) continue;
 
+      const rule = (selector: string) => {
+        if (state.fontSizeScale && state.fontSizeScale !== 1) sizeSelectors.push(selector);
+        return `${selector} { ${ruleBody} }`;
+      };
       const rawSelector = config.customSelector || config.defaultSelector;
 
       // Class targets: the class and everything inside it; ignored areas still win
@@ -762,17 +931,23 @@ export class FontOverrideManager {
         const selector = [rawSelector, `${rawSelector} *`]
           .map((s) => `${s}${DEVTOOL_GUARD}${notIgnored}`)
           .join(', ');
-        classRules.push(`${selector} { ${ruleBody} }`);
+        classRules.push(rule(selector));
         continue;
       }
 
       const parts = splitSelectorList(rawSelector);
+      // The outlined text can have its own CSS declarations, which win
+      // over inherited styles even when the ancestor uses !important.
+      if (channelId === 'heading' || channelId === 'mono') {
+        parts.push(`:is(${rawSelector}) span`);
+      }
+      const guard = channelId === 'body' ? bodyGuard : '';
 
       if (mode === 'all') {
         const selector = parts
-          .map((s) => (s === 'body' ? `body${notIgnored}` : `${s}${DEVTOOL_GUARD}${notIgnored}`))
+          .map((s) => (s === 'body' ? `body${notIgnored}` : `${s}${DEVTOOL_GUARD}${notIgnored}${guard}`))
           .join(', ');
-        groupRules.push(`${selector} { ${ruleBody} }`);
+        groupRules.push(rule(selector));
         continue;
       }
 
@@ -780,18 +955,18 @@ export class FontOverrideManager {
       if (!insideSelected) continue;
       const scoped = parts
         .filter((s) => s !== 'body')
-        .map((s) => `${s}${DEVTOOL_GUARD}${insideSelected}${notIgnored}`);
+        .map((s) => `${s}${DEVTOOL_GUARD}${insideSelected}${notIgnored}${guard}`);
+      if (channelId === 'heading' || channelId === 'mono') {
+        // Picking just the text inside a heading or code block leaves its
+        // ancestor outside the selection. Style the picked node directly.
+        scoped.push(`:is(${rawSelector}) :is(${includedSelectors.join(', ')})${DEVTOOL_GUARD}${notIgnored}`);
+      }
       if (parts.includes('body')) {
         // The channel that normally reaches text through inheritance from <body>
         // applies to the selected elements themselves, unless another group owns them
-        const otherGroups = builtIns
-          .filter((c) => c.id !== channelId)
-          .flatMap((c) => splitSelectorList(c.customSelector || c.defaultSelector))
-          .filter((s) => s !== 'body');
-        const notOther = otherGroups.length > 0 ? `:not(:is(${otherGroups.join(', ')}))` : '';
-        scoped.unshift(`:is(${includedSelectors.join(', ')})${DEVTOOL_GUARD}${notOther}${notIgnored}`);
+        scoped.unshift(`:is(${includedSelectors.join(', ')})${DEVTOOL_GUARD}${guard}${notIgnored}`);
       }
-      if (scoped.length > 0) groupRules.push(`${scoped.join(', ')} { ${ruleBody} }`);
+      if (scoped.length > 0) groupRules.push(rule(scoped.join(', ')));
     }
 
     const varRules: string[] = [];
