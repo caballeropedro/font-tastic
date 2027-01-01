@@ -12,7 +12,7 @@
     "release:dev": "node scripts/release-dev.mjs"
   },
   "devDependencies": {
-    "typescript": "^5.7.3"
+    "typescript": "^7.1.2"
   },
   "packageManager": "pnpm@12.11.2"
 }

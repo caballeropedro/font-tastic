@@ -16,7 +16,6 @@ const LAST = STEPS.length - 1;
 const PIN_QUERY =
   '(min-width: 1200px) and (min-height: 720px) and (prefers-reduced-motion: no-preference)';
 
-const inertWhen = (on: boolean) => (on ? ({ inert: '' } as object) : {});
 const clamp = (n: number, min: number, max: number) => Math.min(max, Math.max(min, n));
 const smooth = (t: number) => t * t * (3 - 2 * t);
 
@@ -230,7 +229,7 @@ export function Hero({
               className="ui-frame"
               data-ui
               data-current={active === 2 || undefined}
-              {...inertWhen(!pinned && active !== 2)}
+              inert={!pinned && active !== 2}
             >
               <div className="ui-frame-head">
                 <span className="ui-dot" style={{ background: '#f59e0b' }} />
@@ -276,7 +275,7 @@ export function Hero({
               className="ui-frame"
               data-ui
               data-current={active === 3 || undefined}
-              {...inertWhen(!pinned && active !== 3)}
+              inert={!pinned && active !== 3}
             >
               <div className="ui-frame-head">
                 <span className="ui-dot" style={{ background: '#10b981' }} />
@@ -367,7 +366,7 @@ interface FontFrameProps {
 
 function FontFrame({ title, target, dot, name, options, value, onPick, current, inert }: FontFrameProps) {
   return (
-    <div className="ui-frame" data-ui data-current={current || undefined} {...inertWhen(inert)}>
+    <div className="ui-frame" data-ui data-current={current || undefined} inert={inert}>
       <div className="ui-frame-head">
         <span className="ui-dot" style={{ background: dot }} />
         <span className="ui-frame-title">{title}</span>

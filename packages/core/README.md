@@ -122,7 +122,7 @@ Pick fonts, press **Apply** to keep them on while you work, then open **Export**
 
 ## Development
 
-This is a `pnpm` monorepo. You need Node.js 18 or newer and pnpm 9 or newer.
+This is a `pnpm` monorepo. You need Node.js 24.15 or newer (22.22.2 or newer in version 22) and pnpm 12.
 
 ```bash
 pnpm install   # install dependencies

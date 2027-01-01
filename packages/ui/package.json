@@ -1,6 +1,6 @@
 {
   "name": "@font-tastic/ui",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "React controls to edit, save and open portable Font-Tastic font variants",
   "main": "dist/index.js",
   "module": "dist/index.mjs",
@@ -29,15 +29,15 @@
     "build": "tsup src/index.tsx --format cjs,esm --dts --external react --external @font-tastic/core"
   },
   "dependencies": {
-    "@font-tastic/core": "0.4.0"
+    "@font-tastic/core": "0.4.1"
   },
   "peerDependencies": {
     "react": ">=18.0.0"
   },
   "devDependencies": {
-    "@types/react": "^18.3.18",
-    "react": "^18.3.1",
-    "tsup": "^8.3.6",
-    "typescript": "^5.7.3"
+    "@types/react": "^19.3.4",
+    "react": "^19.3.1",
+    "tsup": "^9.0.0",
+    "typescript": "npm:@typescript/typescript6@^6.0.2"
   }
 }

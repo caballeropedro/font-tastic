@@ -578,7 +578,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
 
   // Open the newest pick without overriding a manual switch on every preview.
   const newestPick = elementTargets[elementTargets.length - 1]?.id;
-  const previousPick = useRef<string>();
+  const previousPick = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!mounted) return;
     if (newestPick && previousPick.current !== newestPick &&
