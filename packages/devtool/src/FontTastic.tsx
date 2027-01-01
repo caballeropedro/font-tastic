@@ -146,6 +146,14 @@ function primaryFamily(stack?: string): string {
   return (stack.split(',')[0] || '').trim().replace(/^['"]+|['"]+$/g, '');
 }
 
+/** Generic families resolve to another font on each system, so a variant file cannot carry them. */
+function namedFamily(stack?: string): string {
+  const family = primaryFamily(stack);
+  return /^(ui-[a-z-]+|system-ui|-apple-system|blinkmacsystemfont|(sans-)?serif|monospace|cursive|fantasy|emoji|math)$/i.test(family)
+    ? ''
+    : family;
+}
+
 function parseSpacing(raw?: string): number {
   if (!raw || raw === 'normal') return 0;
   const parsed = parseFloat(raw);
@@ -837,8 +845,9 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
       .filter(Boolean);
     if (rules.length === 0) return '';
     const families = targets
-      .map((t) => channelStates.get(t.id)?.selectedFont)
-      .filter((f): f is string => Boolean(f));
+      .map((t) => channelStates.get(t.id))
+      .filter((st) => st?.selectedFont)
+      .map((st) => [st?.selectedFont, st?.format?.weight].filter(Boolean).join(' '));
     return [
       ...(families.length ? [`/* Load ${Array.from(new Set(families)).join(', ')} with the fonts above. */`] : []),
       ...rules
@@ -913,8 +922,9 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
     const isTyping = target.tagName === 'INPUT' || target.tagName === 'SELECT' || target.tagName === 'TEXTAREA';
 
     const key = e.key.toLowerCase();
-    const numeric = target instanceof HTMLInputElement && target.type === 'number';
-    if ((!isTyping || numeric) && !target.isContentEditable && !e.altKey &&
+    // Text fields have their own undo. Sliders, checkboxes, colors and numbers do not.
+    const ownUndo = target.tagName === 'TEXTAREA' || (target instanceof HTMLInputElement && ['text', 'url'].includes(target.type));
+    if (!ownUndo && !target.isContentEditable && !e.altKey &&
         (e.ctrlKey || e.metaKey) && (key === 'z' || key === 'y')) {
       e.preventDefault();
       e.stopPropagation();
@@ -1305,7 +1315,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     value={currentChannelState?.format ?? {}}
                     font={
                       currentChannelState?.selectedFont ||
-                      primaryFamily(projectState?.computedFonts[activeChannelId as 'heading' | 'body' | 'mono'])
+                      namedFamily(projectState?.computedFonts[activeChannelId as 'heading' | 'body' | 'mono'])
                     }
                     onChange={(format) =>
                       managerRef.current?.updateTypographyParams(
@@ -1317,6 +1327,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     }
                     onImport={({ font, format }) => void managerRef.current?.applyFont(activeChannelId, font, { format })}
                   />
+                  <p className="ft-caption" style={{ marginBottom: 8 }}>Width and slant only change fonts that include them.</p>
                 </details>
 
                 {/* Search + import */}

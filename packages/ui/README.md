@@ -23,8 +23,10 @@ export function HeadingEditor() {
 
   return (
     <>
-      <style>{`.preview { font-family: '${font}'; ${css} }`}</style>
-      <h1 className="preview">Night drive</h1>
+      <style>{`.preview { ${css} }`}</style>
+      <h1 className="preview" style={{ fontFamily: `'${font}'` }}>
+        Night drive
+      </h1>
       <VariantControls
         font={font}
         value={format}

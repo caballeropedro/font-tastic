@@ -35,6 +35,10 @@ export const DEVTOOL_CSS = `
   font-style: normal !important;
   line-height: 1.45 !important;
   letter-spacing: normal !important;
+  word-spacing: normal !important;
+  font-stretch: normal !important;
+  -webkit-text-stroke: 0 !important;
+  paint-order: normal !important;
   text-transform: none !important;
   text-align: left !important;
   color: var(--ft-text) !important;
