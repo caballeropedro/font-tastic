@@ -48,6 +48,12 @@ describe('designTokensSnippet', () => {
   });
 });
 
+it('keeps a family name out of the terminal command', () => {
+  const { fontsourceInstallCmd, fontsourceImports } = generateFontExport({ headingFont: 'inter|id>/dev/stderr', bodyFont: '$(id) & x' });
+  expect(fontsourceInstallCmd).toMatch(/^pnpm add( @fontsource\/[a-z0-9-]+)+$/);
+  expect(fontsourceImports).toMatch(/^(import '@fontsource\/[a-z0-9-]+\/\d+\.css';\n?)+$/);
+});
+
 describe('formats', () => {
   const plain = generateFontExport({});
   const out = generateFontExport({ formats: { heading: { weight: 900, strike: true, lineHeight: 130 } } });
@@ -65,11 +71,29 @@ describe('formats', () => {
   });
 
   it('load the picked weight, only for the family that uses it', () => {
-    expect(out.htmlHeadSnippet).toContain('family=Space+Grotesk:wght@400;500;600;700;900&family=Inter:wght@400;500;600;700&');
-    expect(out.fontsourceImports).toContain("import '@fontsource/space-grotesk/900.css';");
-    expect(out.fontsourceImports).not.toContain('inter/900');
-    expect(out.nextConfigSnippet).toContain("weight: ['500', '700', '900']");
-    expect(out.nextConfigSnippet).toContain("weight: ['400', '600']");
+    const { htmlHeadSnippet, fontsourceImports, nextConfigSnippet } = generateFontExport({
+      headingFont: 'Outfit',
+      formats: { heading: { weight: 900 } }
+    });
+    expect(htmlHeadSnippet).toContain('family=Outfit:wght@400;500;600;700;900&family=Inter:wght@400;500;600;700&');
+    expect(fontsourceImports).toContain("import '@fontsource/outfit/900.css';");
+    expect(fontsourceImports).not.toContain('inter/900');
+    expect(nextConfigSnippet).toContain("weight: ['500', '700', '900']");
+    expect(nextConfigSnippet).toContain("weight: ['400', '600']");
+  });
+
+  it('never import a weight the family does not have', () => {
+    expect(out.fontsourceImports).toContain('space-grotesk/700');
+    expect(out.fontsourceImports).not.toContain('space-grotesk/900');
+    expect(out.nextConfigSnippet).toContain("weight: ['500', '700']");
+    const single = generateFontExport({ headingFont: 'Bebas Neue' });
+    expect(single.nextConfigSnippet).toContain("weight: ['400'],");
+    expect(single.fontsourceImports).not.toContain('bebas-neue/700');
+  });
+
+  it('draw a line on the text, not on <body>, where it would cross the headings', () => {
+    const { variantCssSnippet } = generateFontExport({ formats: { body: { weight: 500, underline: true } } });
+    expect(variantCssSnippet).toBe('body, p {\n  font-weight: 500;\n}\n\np {\n  text-decoration-line: underline;\n}');
   });
 
   it('add nothing when they are empty', () => {

@@ -1,3 +1,4 @@
+import { GOOGLE_FONTS_CATALOG } from './catalog';
 import { ExportSnippetOptions } from './types';
 import { getCustomFont } from './loader';
 import { variantCSS } from './variant';
@@ -14,6 +15,23 @@ function cleanFontFamilyName(rawFont: string, fallback: string): string {
   if (!rawFont) return fallback;
   const primary = rawFont.split(',')[0]?.trim().replace(/^['"]+|['"]+$/g, '');
   return primary || fallback;
+}
+
+/** Maps a weight to the closest one the family has. next/font and Fontsource do not build with one that is missing. */
+function closestWeightIn(family: string) {
+  const weights = GOOGLE_FONTS_CATALOG.find((f) => f.family === family)?.variants.map(Number);
+  return (weight: number) =>
+    (weights ?? [weight]).reduce((best, w) => (Math.abs(w - weight) <= Math.abs(best - weight) ? w : best));
+}
+
+/** The names end up in a terminal command, and a family can come from a file someone else made. */
+function fontsourceSlug(family: string): string {
+  return family.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+}
+
+function cssRule(selector: string, declarations: Record<string, string>): string {
+  const lines = Object.entries(declarations).map(([property, value]) => `\n  ${property}: ${value};`);
+  return lines.length ? `${selector} {${lines.join('')}\n}` : '';
 }
 
 /**
@@ -35,6 +53,7 @@ export function generateFontExport(options: ExportSnippetOptions) {
   const bodyFont = cleanFontFamilyName(rawBodyFont, 'Inter');
   const monoFont = cleanFontFamilyName(rawMonoFont, 'JetBrains Mono');
   const fonts: Record<Role, string> = { heading: headingFont, body: bodyFont, mono: monoFont };
+  const variables: Record<Role, string> = { heading: headingVar, body: bodyVar, mono: monoVar };
 
   const fontFamilies = Array.from(new Set([headingFont, bodyFont, monoFont].filter(Boolean)));
   const googleFamilies = fontFamilies.filter((f) => !getCustomFont(f));
@@ -43,25 +62,32 @@ export function generateFontExport(options: ExportSnippetOptions) {
     .filter((f): f is NonNullable<ReturnType<typeof getCustomFont>> => Boolean(f));
 
   // The weights a snippet loads by default, plus the ones picked in the formats of those roles
-  const weightsFor = (roles: Role[], defaults: number[]) =>
-    Array.from(new Set([...defaults, ...roles.flatMap((role) => options.formats?.[role]?.weight ?? [])])).sort((a, b) => a - b);
+  const weightsFor = (roles: Role[], defaults: number[], fit = (weight: number) => weight) => {
+    const picked = roles.flatMap((role) => options.formats?.[role]?.weight ?? []);
+    return Array.from(new Set([...defaults, ...picked].map((weight) => fit(weight)))).sort((a, b) => a - b);
+  };
   const rolesOf = (family: string) => ROLES.filter((role) => fonts[role] === family);
 
-  const declarations = (role: Role) =>
-    Object.entries(variantCSS(options.formats?.[role]))
-      .map(([property, value]) => `\n  ${property}: ${value};`)
-      .join('');
+  const roleCss = (role: Role, base: Record<string, string> = {}) => {
+    const css = { ...base, ...variantCSS(options.formats?.[role]) };
+    const line = css['text-decoration-line'];
+    if (role !== 'body' || !line) return cssRule(ROLE_SELECTORS[role], css);
+    // Drawn from <body>, a line would also cross the headings, which cannot remove it
+    delete css['text-decoration-line'];
+    return [cssRule(ROLE_SELECTORS.body, css), cssRule('p', { 'text-decoration-line': line })].filter(Boolean).join('\n\n');
+  };
 
   // The format of each role as plain CSS. Empty when nothing was changed.
-  const variantCssSnippet = ROLES.filter((role) => declarations(role))
-    .map((role) => `${ROLE_SELECTORS[role]} {${declarations(role)}\n}`)
-    .join('\n\n');
+  const variantCssSnippet = ROLES.map((role) => roleCss(role)).filter(Boolean).join('\n\n');
 
   // 1. Google Fonts + Custom Stylesheet HTML Link
   const headLines: string[] = ['<!-- Add to your HTML <head> or RootLayout -->'];
   if (googleFamilies.length > 0) {
     const fontParams = googleFamilies
-      .map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@${weightsFor(rolesOf(f), [400, 500, 600, 700]).join(';')}`)
+      .map((f) => {
+        const weights = weightsFor(rolesOf(f), [400, 500, 600, 700]).join(';');
+        return `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@${weights}`;
+      })
       .join('&');
     const googleFontsUrl = `https://fonts.googleapis.com/css2?${fontParams}&display=swap`;
     headLines.push(
@@ -100,17 +126,7 @@ export function generateFontExport(options: ExportSnippetOptions) {
   ${monoVar}: '${monoFont}', monospace;
 }
 
-${ROLE_SELECTORS.heading} {
-  font-family: var(${headingVar});${declarations('heading')}
-}
-
-${ROLE_SELECTORS.body} {
-  font-family: var(${bodyVar});${declarations('body')}
-}
-
-${ROLE_SELECTORS.mono} {
-  font-family: var(${monoVar});${declarations('mono')}
-}`;
+${ROLES.map((role) => roleCss(role, { 'font-family': `var(${variables[role]})` })).join('\n\n')}`;
 
   // 3. Tailwind CSS v3 Config
   const tailwindV3Snippet = `// tailwind.config.js
@@ -137,22 +153,21 @@ ${customFontFaceBlocks}@theme {
 
   // 5. Fontsource (pnpm) commands and imports
   const fontsourcePkgs = fontFamilies
-    .map((f) => `@fontsource/${f.toLowerCase().replace(/\s+/g, '-')}`)
+    .map((f) => `@fontsource/${fontsourceSlug(f)}`)
     .join(' ');
   const fontsourceInstallCmd = `pnpm add ${fontsourcePkgs}`;
 
   const fontsourceImports = fontFamilies
-    .map((f) => {
-      const slug = f.toLowerCase().replace(/\s+/g, '-');
-      return weightsFor(rolesOf(f), [400, 700])
-        .map((weight) => `import '@fontsource/${slug}/${weight}.css';`)
-        .join('\n');
-    })
+    .flatMap((f) =>
+      weightsFor(rolesOf(f), [400, 700], closestWeightIn(f)).map(
+        (weight) => `import '@fontsource/${fontsourceSlug(f)}/${weight}.css';`
+      )
+    )
     .join('\n');
 
   // 6. Next.js next/font/google snippet
   const nextWeights = (role: Role, defaults: number[]) =>
-    weightsFor([role], defaults)
+    weightsFor([role], defaults, closestWeightIn(fonts[role]))
       .map((weight) => `'${weight}'`)
       .join(', ');
   const nextImports = fontFamilies.map((f) => f.replace(/\s+/g, '_')).join(', ');

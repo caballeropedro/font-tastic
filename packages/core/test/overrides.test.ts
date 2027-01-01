@@ -60,6 +60,12 @@ describe('FontOverrideManager element scope', () => {
     expect(manager.hasPendingChanges()).toBe(false);
   });
 
+  it('draws a body line on the text and not from <body>', () => {
+    manager.updateTypographyParams('body', { format: { underline: true } });
+    const css = runtimeCss();
+    expect(css.lastIndexOf('body { text-decoration-line: none !important; }')).toBeGreaterThan(css.indexOf('underline !important'));
+  });
+
   it('applies a variant as one edit, over the loose spacing and weight', async () => {
     await manager.applyFont('heading', 'Inter', { weight: '600', letterSpacing: '2px' });
     await manager.applyFont('heading', 'Lora', { format: { italic: true } });

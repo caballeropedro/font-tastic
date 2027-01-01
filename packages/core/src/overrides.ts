@@ -1013,6 +1013,10 @@ export class FontOverrideManager {
           .map((s) => (s === 'body' ? `body${notIgnored}` : `${s}${DEVTOOL_GUARD}${notIgnored}${guard}`))
           .join(', ');
         groupRules.push(rule(selector));
+        // Drawn from <body>, a line would also cross headings, code and ignored elements, which cannot remove it
+        if (parts.includes('body') && variantCSS(state.format)['text-decoration-line']) {
+          groupRules.push(`body${notIgnored} { text-decoration-line: none !important; }`);
+        }
         continue;
       }
 
