@@ -18,7 +18,7 @@ export interface Release {
 export const RELEASES: Release[] = [
   {
     version: '0.4.0',
-    date: '2026-12-31',
+    date: '2027-01-01',
     title: 'Shape the letters, not only the font',
     summary:
       'Set the weight, case, stroke and proportions of each channel, then keep the result as a file you can open in another project.',
@@ -27,7 +27,7 @@ export const RELEASES: Release[] = [
         kind: 'new',
         title: 'Font variants',
         description:
-          'Open Aa · Font variant in Fonts to set weight, italic, underline, strike, letter case, stroke, word spacing, width, slant and line height.'
+          'Open Aa · Font variant in Fonts to set weight, italic, underline, strike, letter case, stroke, spacing, width, slant and line height. Width and slant only change fonts that include them.'
       },
       {
         kind: 'new',
@@ -45,13 +45,23 @@ export const RELEASES: Release[] = [
         kind: 'improved',
         title: 'Exports include the variant',
         description:
-          'Tailwind, CSS variables, next/font and Fontsource carry the whole variant and load the weight you picked. Design tokens carry its weight and line height.'
+          'Tailwind, CSS variables, next/font and Fontsource carry the whole variant, and the snippets that load fonts ask for the weight you picked. Design tokens carry its weight and line height.'
       },
       {
         kind: 'improved',
         title: 'Every weight of a Google font',
         description:
           'Previews used to load 400, 600 and 700 only. Now they offer all the weights the family has, and the browser downloads the ones you use.'
+      },
+      {
+        kind: 'fixed',
+        title: 'Next.js App Router in development',
+        description: 'The devtool can go straight into app/layout.tsx. Before, next dev answered with an error.'
+      },
+      {
+        kind: 'fixed',
+        title: 'next/font and Fontsource with every family',
+        description: 'These snippets ask only for weights the family has. Bebas Neue, for example, has just one.'
       }
     ]
   },

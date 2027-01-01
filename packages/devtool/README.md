@@ -38,10 +38,10 @@ Font-Tastic puts the font picker inside your running app, so you judge every fon
 
 - **Finds your fonts for you.** Reads `:root` and your stylesheets for font variables (`--font-heading`, `--font-body`, Tailwind's `--font-sans` and `--font-mono`) and detects Tailwind v3 or v4. No configuration.
 - **Three independent channels.** Change Headings (`h1` to `h6`), Body & UI, and Code / Mono separately.
-- **100+ Google Fonts, plus your own.** Browse the built-in catalog, or import a `.woff2`, `.woff`, `.ttf` or `.otf` from your machine or a URL.
+- **Google Fonts, plus your own.** Browse the built-in catalog, or import a `.woff2`, `.woff`, `.ttf` or `.otf` from your machine or a URL.
 - **Pairings and shuffle.** Apply a curated pairing in one click, or randomize.
 - **Fine-tuning.** Drag the Spacing or Size label sideways, or type a value. Size scales each element from its original size. Double-click a label to reset it.
-- **Font variants.** Open **Aa · Font variant** to set weight, italic, underline, strike, letter case, stroke, spacing, width, slant and line height. Save the result with its family as a `.fontastic` file and open it in another channel or project.
+- **Font variants.** Open **Aa · Font variant** to set weight, italic, underline, strike, letter case, stroke, spacing, width, slant and line height. Width and slant only change fonts that include them, such as a variable font you import. Save the result with its family as a `.fontastic` file and open it in another channel or project.
 - **Undo and redo.** Use the panel buttons or press Ctrl+Z and Ctrl+Shift+Z while the panel has focus. On macOS, use Cmd instead of Ctrl. A continuous drag counts as one edit.
 - **Apply or discard.** Apply saves your settings in this browser across reloads. Discard returns to the last applied settings. Revisit earlier sets in Saved.
 - **Edit individual elements.** In **Targets**, choose **Only selected** and pick elements on the page. Choose **Edit** or switch targets in **Fonts** to give each pick its own font, size and spacing. In **Whole page**, pick elements to ignore instead.

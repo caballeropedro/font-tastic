@@ -20,7 +20,8 @@ const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const otp = args.find((a) => a.startsWith('--otp='))?.slice(6);
 
-const sh = (cmd, opts = {}) => execSync(cmd, { encoding: 'utf8', ...opts }).trim();
+// execSync returns null when the output is inherited
+const sh = (cmd, opts = {}) => (execSync(cmd, { encoding: 'utf8', ...opts }) ?? '').trim();
 const fail = (msg) => {
   console.error(`\n✖ Dev release blocked: ${msg}\n`);
   process.exit(1);
