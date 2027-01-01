@@ -17,6 +17,21 @@ export interface Release {
 // Newest first. Add a new entry at the top for every release.
 export const RELEASES: Release[] = [
   {
+    version: '0.4.1',
+    date: '2027-01-01',
+    title: 'The right export for Tailwind v4',
+    summary:
+      'Font-Tastic took Tailwind v4 projects for v3. Now it tells them apart, so Export opens on the format that fits.',
+    changes: [
+      {
+        kind: 'fixed',
+        title: 'Tailwind v4 projects',
+        description:
+          'The panel shows Tailwind v4 and Export starts with the @theme format. Before, it showed v3 and offered its config file.'
+      }
+    ]
+  },
+  {
     version: '0.4.0',
     date: '2027-01-01',
     title: 'Shape the letters, not only the font',
