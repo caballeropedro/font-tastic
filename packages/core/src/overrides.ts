@@ -1,3 +1,4 @@
+import { sameTypeStyle, variantCSS, type TypeStyle } from './variant';
 import {
   ChannelConfig,
   ChannelState,
@@ -33,6 +34,7 @@ const CLASS_TARGET_COLORS = ['#f59e0b', '#ec4899', '#06b6d4', '#84cc16', '#f9731
 
 /** Original computed values of an ignored element, used to undo inherited overrides on it. */
 interface OriginalLook {
+  variant: Record<string,string>;
   fontFamily: string;
   fontWeight: string;
   letterSpacing: string;
@@ -64,6 +66,7 @@ function isChannelStateEqual(a?: ChannelState, b?: ChannelState): boolean {
   const scaleB = b?.fontSizeScale ?? 1;
 
   return (
+    sameTypeStyle(a?.format, b?.format) &&
     fontA === fontB &&
     weightA === weightB &&
     spacingA === spacingB &&
@@ -75,6 +78,7 @@ function isChannelStateEqual(a?: ChannelState, b?: ChannelState): boolean {
 function hasChannelCustomization(state?: ChannelState): boolean {
   if (!state) return false;
   return Boolean(
+    Object.keys(variantCSS(state.format)).length ||
     state.selectedFont ||
       state.selectedWeight ||
       (state.letterSpacing && state.letterSpacing !== '0px' && state.letterSpacing !== 'normal') ||
@@ -327,6 +331,8 @@ export class FontOverrideManager {
       letterSpacing?: string;
       lineHeight?: string;
       fontSizeScale?: number;
+      /** Applies a whole variant: it replaces the current format, weight, spacing and line height. */
+      format?: TypeStyle;
     }
   ): Promise<void> {
     const config = this.channels.get(channelId);
@@ -345,6 +351,12 @@ export class FontOverrideManager {
       lineHeight: options?.lineHeight ?? currentState.lineHeight,
       fontSizeScale: options?.fontSizeScale ?? currentState.fontSizeScale
     };
+    if (options?.format) {
+      newState.format = options.format;
+      newState.selectedWeight = options.weight;
+      newState.letterSpacing = options.letterSpacing;
+      newState.lineHeight = options.lineHeight;
+    }
     if (!isChannelStateEqual(currentState, newState)) this.checkpoint();
     this.states.set(channelId, newState);
 
@@ -860,6 +872,7 @@ export class FontOverrideManager {
       if (!el) continue;
       const cs = window.getComputedStyle(el);
       this.originalLooks.set(entry.selector, {
+        variant: Object.fromEntries(['font-style','font-stretch','text-decoration-line','word-spacing','text-transform','-webkit-text-stroke','paint-order'].map(k => [k, cs.getPropertyValue(k)])),
         fontFamily: cs.fontFamily,
         fontWeight: cs.fontWeight,
         letterSpacing: cs.letterSpacing,
@@ -923,6 +936,7 @@ export class FontOverrideManager {
       .flatMap((c) => splitSelectorList(c.customSelector || c.defaultSelector))
       .flatMap((s) => [s, `${s} *`]);
     const bodyGuard = specialized.length ? `:not(:where(${specialized.join(', ')}))` : '';
+    const variantKeys = new Set<string>();
     const used = { font: false, weight: false, spacing: false, line: false, size: false };
 
     const groupRules: string[] = [];
@@ -954,6 +968,13 @@ export class FontOverrideManager {
       if (state.fontSizeScale && state.fontSizeScale !== 1) {
         ruleBody += ` font-size: calc(var(--ft-original-size) * ${state.fontSizeScale}) !important;`;
         used.size = true;
+      }
+      for (const [key, value] of Object.entries(variantCSS(state.format))) {
+        variantKeys.add(key);
+        if (key === 'font-weight') used.weight = true;
+        if (key === 'letter-spacing') used.spacing = true;
+        if (key === 'line-height') used.line = true;
+        ruleBody += ' ' + key + ': ' + value + ' !important;';
       }
       if (!ruleBody.trim()) continue;
 
@@ -1033,6 +1054,9 @@ export class FontOverrideManager {
       const look = this.originalLooks.get(selector);
       const declarations: string[] = [];
       if (look) {
+        for (const key of variantKeys) {
+          if (look.variant[key]) declarations.push(key + ': ' + look.variant[key] + ' !important;');
+        }
         if (used.font && look.fontFamily) declarations.push(`font-family: ${look.fontFamily} !important;`);
         if (used.weight && look.fontWeight) declarations.push(`font-weight: ${look.fontWeight} !important;`);
         if (used.spacing && look.letterSpacing) declarations.push(`letter-spacing: ${look.letterSpacing} !important;`);

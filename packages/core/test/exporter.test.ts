@@ -47,3 +47,33 @@ describe('designTokensSnippet', () => {
     expect(tokens.typography.heading.$value.fontWeight).toBe(700);
   });
 });
+
+describe('formats', () => {
+  const plain = generateFontExport({});
+  const out = generateFontExport({ formats: { heading: { weight: 900, strike: true, lineHeight: 130 } } });
+  const rule = `h1, h2, h3, h4, h5, h6 {
+  font-weight: 900;
+  line-height: 1.3;
+  text-decoration-line: line-through;
+}`;
+
+  it('go into the CSS, Tailwind v4 and typography token snippets', () => {
+    expect(out.variantCssSnippet).toBe(rule);
+    expect(out.tailwindV4Snippet).toBe(`${plain.tailwindV4Snippet}\n\n${rule}`);
+    expect(out.cssVariablesSnippet).toContain('text-decoration-line: line-through;');
+    expect(JSON.parse(out.designTokensSnippet).typography.heading.$value).toMatchObject({ fontWeight: 900, lineHeight: 1.3 });
+  });
+
+  it('load the picked weight, only for the family that uses it', () => {
+    expect(out.htmlHeadSnippet).toContain('family=Space+Grotesk:wght@400;500;600;700;900&family=Inter:wght@400;500;600;700&');
+    expect(out.fontsourceImports).toContain("import '@fontsource/space-grotesk/900.css';");
+    expect(out.fontsourceImports).not.toContain('inter/900');
+    expect(out.nextConfigSnippet).toContain("weight: ['500', '700', '900']");
+    expect(out.nextConfigSnippet).toContain("weight: ['400', '600']");
+  });
+
+  it('add nothing when they are empty', () => {
+    expect(generateFontExport({ formats: { heading: {}, body: undefined } })).toEqual(plain);
+    expect(plain.variantCssSnippet).toBe('');
+  });
+});

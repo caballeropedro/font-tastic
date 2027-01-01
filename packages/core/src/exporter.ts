@@ -1,5 +1,14 @@
 import { ExportSnippetOptions } from './types';
 import { getCustomFont } from './loader';
+import { variantCSS } from './variant';
+
+type Role = 'heading' | 'body' | 'mono';
+const ROLES: Role[] = ['heading', 'body', 'mono'];
+const ROLE_SELECTORS: Record<Role, string> = {
+  heading: 'h1, h2, h3, h4, h5, h6',
+  body: 'body, p',
+  mono: 'code, pre'
+};
 
 function cleanFontFamilyName(rawFont: string, fallback: string): string {
   if (!rawFont) return fallback;
@@ -25,6 +34,7 @@ export function generateFontExport(options: ExportSnippetOptions) {
   const headingFont = cleanFontFamilyName(rawHeadingFont, 'Space Grotesk');
   const bodyFont = cleanFontFamilyName(rawBodyFont, 'Inter');
   const monoFont = cleanFontFamilyName(rawMonoFont, 'JetBrains Mono');
+  const fonts: Record<Role, string> = { heading: headingFont, body: bodyFont, mono: monoFont };
 
   const fontFamilies = Array.from(new Set([headingFont, bodyFont, monoFont].filter(Boolean)));
   const googleFamilies = fontFamilies.filter((f) => !getCustomFont(f));
@@ -32,11 +42,26 @@ export function generateFontExport(options: ExportSnippetOptions) {
     .map((f) => getCustomFont(f))
     .filter((f): f is NonNullable<ReturnType<typeof getCustomFont>> => Boolean(f));
 
+  // The weights a snippet loads by default, plus the ones picked in the formats of those roles
+  const weightsFor = (roles: Role[], defaults: number[]) =>
+    Array.from(new Set([...defaults, ...roles.flatMap((role) => options.formats?.[role]?.weight ?? [])])).sort((a, b) => a - b);
+  const rolesOf = (family: string) => ROLES.filter((role) => fonts[role] === family);
+
+  const declarations = (role: Role) =>
+    Object.entries(variantCSS(options.formats?.[role]))
+      .map(([property, value]) => `\n  ${property}: ${value};`)
+      .join('');
+
+  // The format of each role as plain CSS. Empty when nothing was changed.
+  const variantCssSnippet = ROLES.filter((role) => declarations(role))
+    .map((role) => `${ROLE_SELECTORS[role]} {${declarations(role)}\n}`)
+    .join('\n\n');
+
   // 1. Google Fonts + Custom Stylesheet HTML Link
   const headLines: string[] = ['<!-- Add to your HTML <head> or RootLayout -->'];
   if (googleFamilies.length > 0) {
     const fontParams = googleFamilies
-      .map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@400;500;600;700`)
+      .map((f) => `family=${encodeURIComponent(f).replace(/%20/g, '+')}:wght@${weightsFor(rolesOf(f), [400, 500, 600, 700]).join(';')}`)
       .join('&');
     const googleFontsUrl = `https://fonts.googleapis.com/css2?${fontParams}&display=swap`;
     headLines.push(
@@ -75,16 +100,16 @@ export function generateFontExport(options: ExportSnippetOptions) {
   ${monoVar}: '${monoFont}', monospace;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(${headingVar});
+${ROLE_SELECTORS.heading} {
+  font-family: var(${headingVar});${declarations('heading')}
 }
 
-body, p {
-  font-family: var(${bodyVar});
+${ROLE_SELECTORS.body} {
+  font-family: var(${bodyVar});${declarations('body')}
 }
 
-code, pre {
-  font-family: var(${monoVar});
+${ROLE_SELECTORS.mono} {
+  font-family: var(${monoVar});${declarations('mono')}
 }`;
 
   // 3. Tailwind CSS v3 Config
@@ -108,7 +133,7 @@ ${customFontFaceBlocks}@theme {
   --font-heading: '${headingFont}', sans-serif;
   --font-sans: '${bodyFont}', sans-serif;
   --font-mono: '${monoFont}', monospace;
-}`;
+}${variantCssSnippet && `\n\n${variantCssSnippet}`}`;
 
   // 5. Fontsource (pnpm) commands and imports
   const fontsourcePkgs = fontFamilies
@@ -119,11 +144,17 @@ ${customFontFaceBlocks}@theme {
   const fontsourceImports = fontFamilies
     .map((f) => {
       const slug = f.toLowerCase().replace(/\s+/g, '-');
-      return `import '@fontsource/${slug}/400.css';\nimport '@fontsource/${slug}/700.css';`;
+      return weightsFor(rolesOf(f), [400, 700])
+        .map((weight) => `import '@fontsource/${slug}/${weight}.css';`)
+        .join('\n');
     })
     .join('\n');
 
   // 6. Next.js next/font/google snippet
+  const nextWeights = (role: Role, defaults: number[]) =>
+    weightsFor([role], defaults)
+      .map((weight) => `'${weight}'`)
+      .join(', ');
   const nextImports = fontFamilies.map((f) => f.replace(/\s+/g, '_')).join(', ');
   const nextConfigSnippet = `// app/layout.tsx
 import { ${nextImports} } from 'next/font/google';
@@ -131,13 +162,13 @@ import { ${nextImports} } from 'next/font/google';
 const headingFont = ${headingFont.replace(/\s+/g, '_')}({
   subsets: ['latin'],
   variable: '${headingVar}',
-  weight: ['500', '700'],
+  weight: [${nextWeights('heading', [500, 700])}],
 });
 
 const bodyFont = ${bodyFont.replace(/\s+/g, '_')}({
   subsets: ['latin'],
   variable: '${bodyVar}',
-  weight: ['400', '600'],
+  weight: [${nextWeights('body', [400, 600])}],
 });
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -165,18 +196,18 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         $type: 'typography',
         $value: {
           fontFamily: '{font.heading}',
-          fontWeight: toWeight(headingWeight, 700),
+          fontWeight: options.formats?.heading?.weight ?? toWeight(headingWeight, 700),
           fontSize: '32px',
-          lineHeight: 1.2
+          lineHeight: (options.formats?.heading?.lineHeight ?? 120) / 100
         }
       },
       body: {
         $type: 'typography',
         $value: {
           fontFamily: '{font.body}',
-          fontWeight: toWeight(bodyWeight, 400),
+          fontWeight: options.formats?.body?.weight ?? toWeight(bodyWeight, 400),
           fontSize: '16px',
-          lineHeight: 1.5
+          lineHeight: (options.formats?.body?.lineHeight ?? 150) / 100
         }
       }
     }
@@ -187,15 +218,12 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     htmlHeadSnippet,
     designTokensSnippet,
     cssVariablesSnippet,
+    variantCssSnippet,
     tailwindV3Snippet,
     tailwindV4Snippet,
     fontsourceInstallCmd,
     fontsourceImports,
     nextConfigSnippet,
-    fonts: {
-      heading: headingFont,
-      body: bodyFont,
-      mono: monoFont
-    }
+    fonts
   };
 }

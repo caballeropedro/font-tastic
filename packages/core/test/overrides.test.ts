@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../src/loader', () => ({ loadGoogleFont: vi.fn(() => Promise.resolve(true)) }));
 
@@ -42,10 +42,33 @@ function setupPage() {
 describe('FontOverrideManager element scope', () => {
   let manager: FontOverrideManager;
 
+  afterEach(() => manager.dispose());
+
   beforeEach(() => {
     localStorage.clear();
     setupPage();
     manager = new FontOverrideManager(CHANNELS);
+  });
+
+  it('applies and clears a portable format without changing the family', () => {
+    manager.updateTypographyParams('heading', {format: {italic: true, wordSpacing: 12, strike: true}});
+    expect(runtimeCss()).toContain('font-style: italic !important');
+    expect(runtimeCss()).toContain('word-spacing: 0.12em !important');
+    expect(runtimeCss()).toContain('text-decoration-line: line-through !important');
+    manager.updateTypographyParams('heading', {format: {}});
+    expect(runtimeCss()).not.toContain('line-through');
+    expect(manager.hasPendingChanges()).toBe(false);
+  });
+
+  it('applies a variant as one edit, over the loose spacing and weight', async () => {
+    await manager.applyFont('heading', 'Inter', { weight: '600', letterSpacing: '2px' });
+    await manager.applyFont('heading', 'Lora', { format: { italic: true } });
+    expect(manager.getState('heading')).toMatchObject({ selectedFont: 'Lora', format: { italic: true } });
+    expect(runtimeCss()).not.toContain('letter-spacing');
+    expect(runtimeCss()).not.toContain('font-weight');
+    manager.undo();
+    expect(manager.getState('heading')).toMatchObject({ selectedFont: 'Inter', selectedWeight: '600', letterSpacing: '2px' });
+    expect(runtimeCss()).not.toContain('italic');
   });
 
   it('applies to the whole page by default', async () => {
@@ -226,6 +249,8 @@ describe('FontOverrideManager element scope', () => {
 describe('FontOverrideManager class targets', () => {
   let manager: FontOverrideManager;
 
+  afterEach(() => manager.dispose());
+
   beforeEach(() => {
     localStorage.clear();
     setupPage();
@@ -320,11 +345,12 @@ describe('FontOverrideManager class targets', () => {
 describe('Typography editing', () => {
   let manager: FontOverrideManager;
 
+  afterEach(() => manager.dispose());
+
   beforeEach(() => {
     localStorage.clear();
     setupPage();
     manager = new FontOverrideManager(CHANNELS);
-    return () => manager.dispose();
   });
 
   it('scales each heading from its own size and releases the baseline at 100%', () => {

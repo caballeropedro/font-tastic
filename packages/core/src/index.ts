@@ -6,3 +6,4 @@ export * from './loader';
 export * from './overrides';
 export * from './exporter';
 export * from './targeting';
+export * from './variant';
