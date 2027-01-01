@@ -17,6 +17,45 @@ export interface Release {
 // Newest first. Add a new entry at the top for every release.
 export const RELEASES: Release[] = [
   {
+    version: '0.4.0',
+    date: '2026-12-31',
+    title: 'Shape the letters, not only the font',
+    summary:
+      'Set the weight, case, stroke and proportions of each channel, then keep the result as a file you can open in another project.',
+    changes: [
+      {
+        kind: 'new',
+        title: 'Font variants',
+        description:
+          'Open Aa · Font variant in Fonts to set weight, italic, underline, strike, letter case, stroke, word spacing, width, slant and line height.'
+      },
+      {
+        kind: 'new',
+        title: 'Save a variant as a file',
+        description:
+          'Save variant downloads a .fontastic file with the family and its format. Open it from another channel or project.'
+      },
+      {
+        kind: 'new',
+        title: 'The same controls in your own app',
+        description:
+          'Install @font-tastic/ui to add them to an editor as a React component, with labels in English or Spanish.'
+      },
+      {
+        kind: 'improved',
+        title: 'Exports include the variant',
+        description:
+          'Tailwind, CSS variables, next/font and Fontsource carry the whole variant and load the weight you picked. Design tokens carry its weight and line height.'
+      },
+      {
+        kind: 'improved',
+        title: 'Every weight of a Google font',
+        description:
+          'Previews used to load 400, 600 and 700 only. Now they offer all the weights the family has, and the browser downloads the ones you use.'
+      }
+    ]
+  },
+  {
     version: '0.3.0',
     date: '2026-12-15',
     title: 'Give each element its own typography',
