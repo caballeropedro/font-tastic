@@ -1,6 +1,17 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import 'tailwindcss' source('.');
+
+/* The docs list the fonts found on this page, so leave Tailwind's own out of it. */
+@theme {
+  --font-sans: initial;
+  --default-font-family: var(--font-body), sans-serif;
+}
+
+/* The gray Tailwind v3 used by default. */
+@layer base {
+  ::placeholder {
+    color: #9ca3af;
+  }
+}
 
 :root {
   --font-heading: 'Hanken Grotesk', sans-serif;
