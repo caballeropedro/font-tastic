@@ -1003,6 +1003,11 @@ html.ft-picking, html.ft-picking *:not(.ft-root):not(.ft-root *) { cursor: cross
   .ft-pane-fonts .ft-scroll { flex: none; overflow: visible; }
 }
 
+/* The same while the font variant controls are open, which need the height */
+.ft-pane-fonts:has(.ft-variant[open]) { overflow-y: auto; overscroll-behavior: contain; }
+.ft-pane-fonts:has(.ft-variant[open]) .ft-scroll { flex: none; overflow: visible; }
+.ft-variant summary { cursor: pointer; }
+
 @media (prefers-reduced-motion: reduce) {
   .ft-drawer { animation: none; }
   .ft-root * { transition: none !important; }

@@ -23,8 +23,12 @@ import {
   ScopeToggleAction,
   ClassTarget,
   elementTargetId,
-  cssEscape
+  cssEscape,
+  sameTypeStyle,
+  variantCSS,
+  TypeStyle
 } from '@font-tastic/core';
+import { VariantControls } from '@font-tastic/ui';
 import { DEVTOOL_CSS } from './styles';
 import { useScrubDrag } from './useScrubDrag';
 import { ScopeOverlay } from './ScopeOverlay';
@@ -150,19 +154,38 @@ function parseSpacing(raw?: string): number {
 
 function isCustomized(state?: ChannelState): boolean {
   if (!state) return false;
-  return Boolean(state.selectedFont || parseSpacing(state.letterSpacing) !== 0 || (state.fontSizeScale ?? 1) !== 1);
+  return Boolean(Object.keys(variantCSS(state.format)).length || state.selectedFont || parseSpacing(state.letterSpacing) !== 0 || (state.fontSizeScale ?? 1) !== 1);
 }
 
 function sameChannelLook(a?: ChannelState, b?: ChannelState): boolean {
   return (
+    sameTypeStyle(a?.format, b?.format) &&
     (a?.selectedFont || null) === (b?.selectedFont || null) &&
     parseSpacing(a?.letterSpacing) === parseSpacing(b?.letterSpacing) &&
     (a?.fontSizeScale ?? 1) === (b?.fontSizeScale ?? 1)
   );
 }
 
+// Same words as the controls
+const FORMAT_LABELS: Partial<Record<keyof TypeStyle, string>> = {
+  weight: 'weight',
+  italic: 'italic',
+  underline: 'underline',
+  strike: 'strike',
+  letterCase: 'case',
+  stroke: 'stroke',
+  letterSpacing: 'letters',
+  wordSpacing: 'words',
+  width: 'width',
+  slant: 'slant',
+  lineHeight: 'line height'
+};
+
 function describeTweaks(state?: ChannelState): string {
-  const parts: string[] = [];
+  const format: TypeStyle = state?.format ?? {};
+  const parts = (Object.keys(FORMAT_LABELS) as (keyof TypeStyle)[])
+    .filter((key) => format[key] !== undefined)
+    .map((key) => FORMAT_LABELS[key]!);
   const scale = state?.fontSizeScale ?? 1;
   const spacing = parseSpacing(state?.letterSpacing);
   if (scale !== 1) parts.push(`${Math.round(scale * 100)}%`);
@@ -670,6 +693,12 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
   const currentAppliedState = appliedStates.get(activeChannelId);
   const activeChannelLabel = allChannels.find((c) => c.id === activeChannelId)?.label || 'channel';
 
+  // A whole gesture on the variant controls is one undo step, like dragging Spacing or Size
+  const variantEdit = useRef(Symbol());
+  const startVariantEdit = () => {
+    variantEdit.current = Symbol();
+  };
+
   // Handle selecting a font for live preview
   const handleSelectFont = async (fontFamily: string) => {
     if (!managerRef.current) return;
@@ -774,6 +803,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
       projectState?.recommendedChannels.find((c) => c.id === id)?.targetVar || fallback;
 
     return generateFontExport({
+      formats: { heading: channelStates.get('heading')?.format, body: channelStates.get('body')?.format, mono: channelStates.get('mono')?.format },
       headingFont: channelStates.get('heading')?.selectedFont || projectState?.computedFonts.heading || 'Space Grotesk',
       bodyFont: channelStates.get('body')?.selectedFont || projectState?.computedFonts.body || 'Inter',
       monoFont: channelStates.get('mono')?.selectedFont || projectState?.computedFonts.mono || 'JetBrains Mono',
@@ -799,6 +829,7 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
         const extra = [
           st.selectedFont ? `  font-family: "${st.selectedFont}", ${generic};` : '',
           parseSpacing(st.letterSpacing) !== 0 ? `  letter-spacing: ${st.letterSpacing};` : '',
+          ...Object.entries(variantCSS(st.format)).map(([property, value]) => `  ${property}: ${value};`),
           (st.fontSizeScale ?? 1) !== 1 ? `  font-size: ${st.fontSizeScale}em;` : ''
         ].filter(Boolean);
         return [`${t.selector} {`, ...extra, '}'].join('\n');
@@ -841,6 +872,10 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
       default:
         base = [{ key: 'next', code: exportData.nextConfigSnippet }];
         break;
+    }
+    // The snippets that are CSS already carry the format of each font
+    if (exportData.variantCssSnippet && exportFramework !== 'tailwind-v4' && exportFramework !== 'css-vars') {
+      base.push({ key: 'variant', code: `/* In your main CSS file */\n${exportData.variantCssSnippet}` });
     }
     return targetExportCss ? [...base, { key: 'targets', code: targetExportCss }] : base;
   }, [exportFramework, exportData, targetExportCss]);
@@ -1224,7 +1259,10 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     step={0.5}
                     pixelsPerStep={6}
                     onChange={(next, group) =>
-                      managerRef.current?.updateTypographyParams(activeChannelId, { letterSpacing: `${next}px` }, group)
+                      managerRef.current?.updateTypographyParams(activeChannelId, {
+                        letterSpacing: `${next}px`,
+                        format: currentChannelState?.format && Object.fromEntries(Object.entries(currentChannelState.format).filter(([key]) => key !== 'letterSpacing'))
+                      }, group)
                     }
                   />
                   <ScrubField
@@ -1252,6 +1290,34 @@ export function FontTastic({ initialOpen = false, position = 'bottom-right' }: F
                     <RotateCcw size={14} />
                   </button>
                 </div>
+
+                <details
+                  className="ft-variant"
+                  onPointerDownCapture={startVariantEdit}
+                  onClickCapture={startVariantEdit}
+                  onKeyDownCapture={(e) => {
+                    if (!e.repeat) startVariantEdit();
+                  }}
+                >
+                  <summary>Aa · Font variant</summary>
+                  <VariantControls
+                    key={activeChannelId}
+                    value={currentChannelState?.format ?? {}}
+                    font={
+                      currentChannelState?.selectedFont ||
+                      primaryFamily(projectState?.computedFonts[activeChannelId as 'heading' | 'body' | 'mono'])
+                    }
+                    onChange={(format) =>
+                      managerRef.current?.updateTypographyParams(
+                        activeChannelId,
+                        // Letters in the variant and Spacing above set the same property: the last one wins
+                        format.letterSpacing === undefined ? { format } : { format, letterSpacing: undefined },
+                        variantEdit.current
+                      )
+                    }
+                    onImport={({ font, format }) => void managerRef.current?.applyFont(activeChannelId, font, { format })}
+                  />
+                </details>
 
                 {/* Search + import */}
                 <div className="ft-row">
