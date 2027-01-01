@@ -484,10 +484,13 @@ export function subscribeCustomFonts(listener: (fonts: CustomFontItem[]) => void
   };
 }
 
+// Google answers with the weights that the family has, and the browser downloads only the ones in use.
+const ALL_WEIGHTS = ['100', '200', '300', '400', '500', '600', '700', '800', '900'];
+
 /**
  * Dynamically loads a Google Font (or registered Custom Font) by injecting a stylesheet or @font-face in <head>.
  */
-export function loadGoogleFont(family: string, weights: string[] = ['400', '600', '700']): Promise<boolean> {
+export function loadGoogleFont(family: string, weights: string[] = ALL_WEIGHTS): Promise<boolean> {
   if (typeof document === 'undefined') {
     return Promise.resolve(false);
   }

@@ -188,12 +188,15 @@ importers:
   packages/devtool:
     dependencies:
       '@font-tastic/core':
-        specifier: 0.3.0
+        specifier: 0.4.0
         version: link:../core
       lucide-react:
         specifier: ^1.16.0
         version: 1.56.0(@types/react@18.3.31)(react@18.3.1)
     devDependencies:
+      '@font-tastic/ui':
+        specifier: 0.4.0
+        version: link:../ui
       '@types/react':
         specifier: ^18.3.18
         version: 18.3.31
@@ -227,6 +230,25 @@ importers:
       vitest:
         specifier: ^3.2.7
         version: 3.2.7(jiti@1.21.7)(jsdom@26.1.0)
+
+  packages/ui:
+    dependencies:
+      '@font-tastic/core':
+        specifier: 0.4.0
+        version: link:../core
+    devDependencies:
+      '@types/react':
+        specifier: ^18.3.18
+        version: 18.3.31
+      react:
+        specifier: ^18.3.1
+        version: 18.3.1
+      tsup:
+        specifier: ^8.3.6
+        version: 8.5.1(jiti@1.21.7)(postcss@8.5.30)(typescript@5.9.3)
+      typescript:
+        specifier: ^5.7.3
+        version: 5.9.3
 
   web:
     dependencies:

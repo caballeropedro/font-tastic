@@ -38,9 +38,10 @@ Font-Tastic puts the font picker inside your running app, so you judge every fon
 
 - **Finds your fonts for you.** Reads `:root` and your stylesheets for font variables (`--font-heading`, `--font-body`, Tailwind's `--font-sans` and `--font-mono`) and detects Tailwind v3 or v4. No configuration.
 - **Three independent channels.** Change Headings (`h1` to `h6`), Body & UI, and Code / Mono separately.
-- **100+ Google Fonts, plus your own.** Browse the built-in catalog, or import a `.woff2`, `.woff`, `.ttf` or `.otf` from your machine or a URL.
+- **Google Fonts, plus your own.** Browse the built-in catalog, or import a `.woff2`, `.woff`, `.ttf` or `.otf` from your machine or a URL.
 - **Pairings and shuffle.** Apply a curated pairing in one click, or randomize.
 - **Fine-tuning.** Drag the Spacing or Size label sideways, or type a value. Size scales each element from its original size. Double-click a label to reset it.
+- **Font variants.** Open **Aa · Font variant** to set weight, italic, underline, strike, letter case, stroke, spacing, width, slant and line height. Width and slant only change fonts that include them, such as a variable font you import. Save the result with its family as a `.fontastic` file and open it in another channel or project.
 - **Undo and redo.** Use the panel buttons or press Ctrl+Z and Ctrl+Shift+Z while the panel has focus. On macOS, use Cmd instead of Ctrl. A continuous drag counts as one edit.
 - **Apply or discard.** Apply saves your settings in this browser across reloads. Discard returns to the last applied settings. Revisit earlier sets in Saved.
 - **Edit individual elements.** In **Targets**, choose **Only selected** and pick elements on the page. Choose **Edit** or switch targets in **Fonts** to give each pick its own font, size and spacing. In **Whole page**, pick elements to ignore instead.
@@ -116,6 +117,7 @@ Pick fonts, press **Apply** to keep them on while you work, then open **Export**
 | :--- | :--- |
 | [`@font-tastic/devtool`](https://github.com/caballeropedro/font-tastic/tree/main/packages/devtool) | The React devtool: floating button, drawer, channels, pairings, sliders and export. |
 | [`@font-tastic/core`](https://github.com/caballeropedro/font-tastic/tree/main/packages/core) | The framework-agnostic engine: font catalog, loader, CSS variable scanner, override manager and exporter. Use it to build your own tooling. |
+| [`@font-tastic/ui`](https://github.com/caballeropedro/font-tastic/tree/main/packages/ui) | The font variant controls as a React component, for your own editor. |
 | [`web`](https://github.com/caballeropedro/font-tastic/tree/main/web) | The website and docs at [fontastic.tech](https://fontastic.tech), with Font-Tastic running on itself. |
 
 ## Development
@@ -125,8 +127,8 @@ This is a `pnpm` monorepo. You need Node.js 18 or newer and pnpm 9 or newer.
 ```bash
 pnpm install   # install dependencies
 pnpm dev       # run the website at http://localhost:3000
-pnpm build     # build core, devtool and the website
-pnpm test      # run the core unit tests
+pnpm build     # build core, ui, devtool and the website
+pnpm test      # run the core and Figma plugin unit tests
 ```
 
 Issues and pull requests are welcome.

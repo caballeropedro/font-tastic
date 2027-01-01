@@ -29,14 +29,12 @@ export const BODY_FONTS: FontOption[] = [
   { family: 'Nunito', note: 'Rounded sans', fallback: 'sans-serif' }
 ];
 
-const WEIGHTS = ['400', '500', '600', '700'];
-
 export const fontStack = (option: FontOption) => `"${option.family}", ${option.fallback}`;
 
 export const findFont = (list: FontOption[], family: string) =>
   list.find((f) => f.family === family) ?? list[0];
 
-export const loadSiteFont = (family: string) => loadGoogleFont(family, WEIGHTS);
+export const loadSiteFont = (family: string) => loadGoogleFont(family);
 
 export const preloadSiteFonts = () =>
   Promise.all(

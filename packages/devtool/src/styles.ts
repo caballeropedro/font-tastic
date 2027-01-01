@@ -35,6 +35,10 @@ export const DEVTOOL_CSS = `
   font-style: normal !important;
   line-height: 1.45 !important;
   letter-spacing: normal !important;
+  word-spacing: normal !important;
+  font-stretch: normal !important;
+  -webkit-text-stroke: 0 !important;
+  paint-order: normal !important;
   text-transform: none !important;
   text-align: left !important;
   color: var(--ft-text) !important;
@@ -1002,6 +1006,11 @@ html.ft-picking, html.ft-picking *:not(.ft-root):not(.ft-root *) { cursor: cross
   .ft-pane-fonts { overflow-y: auto; overscroll-behavior: contain; }
   .ft-pane-fonts .ft-scroll { flex: none; overflow: visible; }
 }
+
+/* The same while the font variant controls are open, which need the height */
+.ft-pane-fonts:has(.ft-variant[open]) { overflow-y: auto; overscroll-behavior: contain; }
+.ft-pane-fonts:has(.ft-variant[open]) .ft-scroll { flex: none; overflow: visible; }
+.ft-variant summary { cursor: pointer; }
 
 @media (prefers-reduced-motion: reduce) {
   .ft-drawer { animation: none; }

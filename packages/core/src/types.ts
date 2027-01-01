@@ -47,6 +47,7 @@ export interface ChannelConfig {
 }
 
 export interface ChannelState {
+  format?: import('./variant').TypeStyle;
   channelId: ChannelId;
   selectedFont: string | null;
   selectedWeight?: string;
@@ -120,6 +121,7 @@ export interface FontPairing {
 }
 
 export interface ExportSnippetOptions {
+  formats?: Partial<Record<'heading' | 'body' | 'mono', import('./variant').TypeStyle>>;
   headingFont?: string;
   bodyFont?: string;
   monoFont?: string;

@@ -7,6 +7,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@font-tastic/core': path.resolve(__dirname, '../packages/core/src/index.ts'),
+      '@font-tastic/ui': path.resolve(__dirname, '../packages/ui/src/index.tsx'),
       '@font-tastic/devtool': path.resolve(__dirname, '../packages/devtool/src/index.tsx')
     }
   },

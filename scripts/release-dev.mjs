@@ -1,4 +1,4 @@
-// Publishes a dev build of @font-tastic/core and @font-tastic/devtool from the current branch.
+// Publishes a dev build of @font-tastic/core, @font-tastic/ui and @font-tastic/devtool from the current branch.
 //
 //   pnpm release:dev --otp=123456     publish the next dev version
 //   pnpm release:dev --dry-run        show what would happen, change nothing
@@ -7,19 +7,21 @@
 //   branch feat/figma  ->  version 0.3.0-feat-figma.N  ->  npm i @font-tastic/devtool@feat-figma
 // N is read from npm, so nobody has to remember the last number.
 // If a run stops halfway (e.g. the OTP expired after core went out), run it again with a new code:
-// it finishes the same version instead of starting a new one.
+// it publishes the packages that are missing instead of starting a new version.
 import { execSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const NPM = '/usr/bin/npm';
 const CORE = { name: '@font-tastic/core', dir: 'packages/core' };
+const UI = { name: '@font-tastic/ui', dir: 'packages/ui' };
 const DEVTOOL = { name: '@font-tastic/devtool', dir: 'packages/devtool' };
 
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const otp = args.find((a) => a.startsWith('--otp='))?.slice(6);
 
-const sh = (cmd, opts = {}) => execSync(cmd, { encoding: 'utf8', ...opts }).trim();
+// execSync returns null when the output is inherited
+const sh = (cmd, opts = {}) => (execSync(cmd, { encoding: 'utf8', ...opts }) ?? '').trim();
 const fail = (msg) => {
   console.error(`\n✖ Dev release blocked: ${msg}\n`);
   process.exit(1);
@@ -58,6 +60,7 @@ const prefix = `${base}-${tag}.`;
 const highest = (name) =>
   Math.max(-1, ...publishedVersions(name).filter((v) => v.startsWith(prefix)).map((v) => Number(v.slice(prefix.length))));
 const coreN = highest(CORE.name);
+const uiN = highest(UI.name);
 const devtoolN = highest(DEVTOOL.name);
 const resuming = coreN > devtoolN; // core went out last time, devtool didn't
 const version = `${prefix}${resuming ? coreN : coreN + 1}`;
@@ -72,11 +75,16 @@ if (dryRun) {
 
 // --- Bump, build, commit --------------------------------------------------
 const core = readPkg(CORE.dir);
+const ui = readPkg(UI.dir);
 const devtool = readPkg(DEVTOOL.dir);
 core.version = version;
+ui.version = version;
 devtool.version = version;
-devtool.dependencies[CORE.name] = version; // exact pin: ^ ranges never match prereleases
+ui.dependencies[CORE.name] = version; // exact pin: ^ ranges never match prereleases
+devtool.dependencies[CORE.name] = version;
+devtool.devDependencies[UI.name] = version;
 writePkg(CORE.dir, core);
+writePkg(UI.dir, ui);
 writePkg(DEVTOOL.dir, devtool);
 
 sh('node scripts/sync-readme.mjs', { stdio: 'inherit' });
@@ -97,6 +105,7 @@ const publish = (pkg) => {
   }
 };
 if (!resuming) publish(CORE);
+if (!resuming || uiN < coreN) publish(UI);
 publish(DEVTOOL);
 
 console.log(`\n✔ Published ${version}. Install it with: npm i ${DEVTOOL.name}@${tag}`);
