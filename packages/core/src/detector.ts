@@ -15,11 +15,14 @@ export function detectProjectTypography(): ProjectTypographyState {
   }
 
   const detectedVars: Map<string, string> = new Map();
-  let hasTailwindIndicators = false;
-  let detectedTailwindV4 = false;
 
   // 1. Scan inline style on root / body
   const rootComputed = window.getComputedStyle(document.documentElement);
+
+  // Tailwind v4 compiles `@theme` away. Its base styles leave this variable, which v3 never sets.
+  let detectedTailwindV4 = Boolean(rootComputed.getPropertyValue('--default-font-family').trim());
+  let hasTailwindIndicators = detectedTailwindV4;
+
   const commonFontVars = [
     '--font-sans',
     '--font-serif',
@@ -50,12 +53,10 @@ export function detectProjectTypography(): ProjectTypographyState {
         for (let j = 0; j < rules.length; j++) {
           const rule = rules[j];
 
-          // Check if Tailwind is referenced in comments or selectors
-          if (rule.cssText && (rule.cssText.includes('--tw-') || rule.cssText.includes('@theme'))) {
+          // Both versions use --tw-* variables, but only v4 registers them.
+          if (rule.cssText?.includes('--tw-')) {
             hasTailwindIndicators = true;
-            if (rule.cssText.includes('@theme')) {
-              detectedTailwindV4 = true;
-            }
+            if (rule.cssText.startsWith('@property --tw-')) detectedTailwindV4 = true;
           }
 
           if (rule instanceof CSSStyleRule && rule.style) {
